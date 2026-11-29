@@ -503,7 +503,18 @@ export class OkxDemoClient {
       ]
     }
 
-    const ack = await this.signedRequest<OkxOrderAckRow>('POST', '/api/v5/trade/order', orderBody)
+    let ack: OkxEnvelope<OkxOrderAckRow>
+    try {
+      ack = await this.signedRequest<OkxOrderAckRow>('POST', '/api/v5/trade/order', orderBody)
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : ''
+      if (msg.includes('posSide') || msg.includes('51000')) {
+        orderBody.posSide = req.side === 'short' ? 'short' : 'long'
+        ack = await this.signedRequest<OkxOrderAckRow>('POST', '/api/v5/trade/order', orderBody)
+      } else {
+        throw err
+      }
+    }
     const first = ack.data?.[0]
     if (!first || (first.sCode && first.sCode !== '0')) {
       throw new Error(first?.sMsg || ack.msg || 'OKX Demo rejected order')
@@ -772,7 +783,14 @@ export class OkxDemoClient {
       }
       const payload = (await res.json()) as OkxEnvelope<T>
       if (payload.code !== '0') {
-        throw new Error(`OKX Demo API error ${payload.code}: ${payload.msg || 'Request rejected'}`)
+        const firstRow = payload.data?.[0] as { sCode?: string; sMsg?: string } | undefined
+        const detailCode = firstRow?.sCode || payload.code
+        const detailMsg = (firstRow?.sMsg || payload.msg || 'Request rejected').trim()
+        const modeHint =
+          detailCode === '51010'
+            ? ' — Switch OKX Demo Account Mode from Spot to Futures / Single-currency margin in OKX Demo Trading → Settings → Account mode.'
+            : ''
+        throw new Error(`OKX Demo API error ${detailCode}: ${detailMsg}${modeHint}`)
       }
       return payload
     } finally {
