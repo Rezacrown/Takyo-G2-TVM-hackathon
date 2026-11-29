@@ -8,7 +8,7 @@ Semua layanan yang dipakai **Takyo** di hackathon ini **100% GRATIS (Rp 0)**, **
 
 Satu key Groq ini dipakai sekaligus untuk 3 hal:
 - Mengubah suara kacamata/mic jadi teks (`whisper-large-v3-turbo`)
-- AI *Tool Calling* penebak koin, aksi & nominal (`llama-3.3-70b-versatile`)
+- AI *Tool Calling* penebak koin, aksi & nominal (`qwen/qwen3.8-27b`, bisa diganti lewat `GROQ_LLM_MODEL`)
 - Ringkasan skor sentimen & 1 baris *Driver* narasi (di-cache 5 menit biar super hemat kuota)
 
 ### Langkah-langkah:
@@ -33,14 +33,14 @@ Kita memakai **OKX V5 Demo Trading** (resmi terdaftar di Track 03). Akun Demo te
 ### Langkah-langkah:
 1. Buka **[https://www.okx.com](https://www.okx.com)** lalu **Sign Up / Log In** (daftar pakai email + password; **Demo Trading tidak memerlukan KYC / verifikasi KTP**).
 2. Setelah login, arahkan kursor ke menu atas **Trade** → klik **Demo Trading** (tampilan akan masuk mode simulasi dengan banner *Demo Trading*).
-   - *(Tip: Jika diminta memilih Account Mode di halaman Demo Trading, pilih **Single-currency margin** atau **Multi-currency margin** agar bisa membuka posisi Perpetual Swap `USDT-SWAP` + fitur Add Margin.)*
+   - **WAJIB:** Buka **Settings → Account Mode** di dalam Demo Trading lalu pilih **Single-currency margin** (Futures) agar kontrak Perpetual Swap (`USDT-SWAP`) dan fitur **Add `+$500` Margin** dapat dieksekusi (mode *Simple/Spot-only* akan mengembalikan error OKX `51010`).
 3. Saat **masih berada di dalam mode Demo Trading**, klik ikon **Profil (pojok kanan atas)** → pilih **API** (pastikan judul halamannya **Demo Trading API**, **BUKAN** Live API!).
 4. Klik tombol **Create V5 Demo Trading API Key** (atau **Create API Key**).
 5. Isi form berikut:
    - **API Name:** `takyo-g2-demo`
    - **Purpose:** pilih `API trading`
    - **Passphrase:** buat kata sandi bebas untuk API ini (misal `TakyoDemo2026!`) — **catat baik-baik, ini wajib dimasukkan ke `.env`!**
-   - **IP address (opsional):** **BIARKAN KOSONG** supaya tidak kena blokir saat IP Coolify / laptop berubah.
+   - **IP address (opsional):** **BIARKAN KOSONG** supaya tidak kena blokir saat IP Coolify / laptop berubah (atau masukkan IP server Coolify kamu jika ingin whitelist).
    - **Permissions:** centang **`Read`** dan **`Trade`** *(jangan pernah centang Withdraw — di mode Demo memang tidak ada withdraw)*.
 6. Selesaikan verifikasi email/authenticator jika diminta, lalu klik **Confirm**.
 7. **Salin 3 nilai berikut:**
@@ -71,6 +71,8 @@ PORT=3000
 
 # 1. Groq (Voice STT Whisper + LLM Tool Calling + Sentiment Summary)
 GROQ_API_KEY=gsk_...
+# Opsional override model LLM (default: qwen/qwen3.8-27b)
+# GROQ_LLM_MODEL=qwen/qwen3.8-27b
 
 # 2. OKX V5 Demo Trading (Live Demo Orders, Positions, Margin, History)
 OKX_DEMO_API_KEY=...

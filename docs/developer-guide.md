@@ -35,11 +35,13 @@ Panduan teknis untuk developer yang ingin menjalankan, menguji, membungkus `.ehp
 
 ### Tanpa API Key (Read-Only Live Mode)
 Tanpa mengisi key apa pun di `.env`, Takyo tetap berjalan 100% live menggunakan:
-- **OKX V5 Public API** (harga & funding rate live untuk 8 Narasi / 31 simbol, termasuk `GRAM`)
+- **OKX V5 Public & Demo API** (harga & funding rate live untuk **8 Narasi / 32 simbol OKX V5 Demo USDT-SWAP terverifikasi**, termasuk `GRAM`, dengan header `x-simulated-trading: 1`)
 - **4 Live Crypto RSS Feeds** (CoinDesk, CoinTelegraph, Decrypt, CryptoSlate)
 - **Deterministic Sentiment & Bilingual Voice Fallback** (EN/ID)
 - **Live Price Alerts Engine** (`±%`, `>`, `<`)
 - Endpoint private OKX (`/api/session`, `/api/history`, `/api/trade/execute`) akan mengembalikan status jujur bahwa kredensial OKX Demo belum dikonfigurasi (tanpa mock data).
+
+> **Catatan OKX Demo Account Mode:** Pastikan akun Demo Trading OKX memakai mode **Single-currency margin** (Futures) agar eksekusi order `USDT-SWAP` isolated dan aksi `Add +$500 Margin` tidak ditolak dengan error `51010`.
 
 ---
 
@@ -53,10 +55,11 @@ npm run server
 ```
 Lalu buka `http://localhost:3000` di browser.
 
-### B. Mode Development (Hot Reload Vite + Watch Server)
+### B. Mode Development + Even Hub Simulator (Sesuai Even Hub Quickstart)
 Terminal 1 — Backend API (`http://127.0.0.1:3000`):
 ```bash
-npm run dev:server
+npm run server
+# atau `npm run dev:server` untuk auto-restart saat ubah file server/
 ```
 Terminal 2 — Vite Dev Server (`http://127.0.0.1:5173`, auto-proxy `/api/*` & `/health` ke `:3000`):
 ```bash
@@ -64,8 +67,10 @@ npm run dev
 ```
 Terminal 3 — Even Hub Simulator (GUI desktop):
 ```bash
-npm run simulate
+npx evenhub-simulator http://localhost:5173
+# atau `npm run simulate`
 ```
+*(Opsional untuk uji langsung di kacamata Even G2 via Wi-Fi LAN: `npx evenhub qr --url "http://<LAN-IP>:5173"`)*
 
 ---
 
@@ -74,11 +79,11 @@ npm run simulate
 | Perintah | Deskripsi |
 | --- | --- |
 | `npm run typecheck` | Strict TypeScript check (`tsc --noEmit`) |
-| `npm test` | Unit & HTTP seam tests via Vitest (`tests/backend-http.test.ts`, `tests/backend-alerts-voice.test.ts`, `tests/g2-hud.test.ts`) |
+| `npm test` | 18 unit & HTTP seam tests via Vitest (`tests/backend-http.test.ts`, `tests/backend-alerts-voice.test.ts`, `tests/g2-hud.test.ts`, `tests/router.test.ts`) |
 | `npm run build` | Typecheck + produksi Vite bundle (`dist/`) |
 | `npm run build:server` | Bundle server Node.js produksi (`dist-server/index.mjs`) |
-| `npm run test:e2e:sim` | Automated Headless Even Hub Simulator E2E gate (`576×288` RGBA PNG diff + `0` console errors) |
-| `npm run pack` | Build `dist/` + kemas paket Even Hub `takyo.ehpk` (`SDK 0.0.16`, `min_app_version 2.2.10`) |
+| `npm run test:e2e:sim` | Automated Headless Even Hub Simulator E2E gate (9 layar G2 vertikal `576×288`: Radar → Select Coin → Quick Actions → Confirm Gate → Trading Session, pixel diff + `0` console errors) |
+| `npm run pack` | Build `dist/` (menunjuk ke `https://takyo.rezacrown.fun`) + kemas paket Even Hub `takyo.ehpk` (`SDK 0.0.16`, `min_app_version 2.2.10`) |
 
 ---
 

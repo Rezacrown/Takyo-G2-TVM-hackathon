@@ -14,6 +14,6 @@ We chose **OKX V5 Demo Trading** (`https://www.okx.com/api/v5/*` with header `x-
 
 ## Consequences
 
-- **Global live verification**: OKX V5 public market endpoints (557 live perpetual swaps including `GRAM-USDT-SWAP`) and demo trading work globally without KYC or US geo-blocks.
+- **Global live verification**: OKX V5 Demo (`x-simulated-trading: 1`, ~160 live normal USDT-SWAP pairs including `GRAM-USDT-SWAP`) and public market endpoints work globally without KYC or US geo-blocks; all 32 Takyo catalog symbols are verified live directly against the Demo environment (preventing mainnet-only `51001` instrument mismatches).
 - **Zero-friction UX**: Traders and judges get live demo execution immediately without pasting API keys; Broker OAuth2 remains a documented post-hackathon production roadmap item.
 - **Shared demo sandbox**: All requests against a single Coolify deployment share one OKX Demo account, which is acceptable for a hackathon demo where no real funds exist and per-order risk caps are enforced server-side.
