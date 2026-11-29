@@ -1,7 +1,12 @@
 import type { HudGesture } from './events.ts'
 import { buildMoveAlertProposal, buildOpenOrderProposal } from './proposals.ts'
 import { reduceConfirmGate, reduceTradingSession } from './reducers-trading.ts'
-import { openConfirmGate, selectLeadToken } from './selectors.ts'
+import {
+  openConfirmGate,
+  selectActiveNarrative,
+  selectLeadToken,
+  selectVisibleTokens,
+} from './selectors.ts'
 import {
   DEFAULT_ALERT_MOVE_PCT,
   QUICK_ACTION_COUNT,
@@ -96,8 +101,8 @@ function reduceNarrativeRadar(state: G2HudState, gesture: HudGesture): HudTransi
     return {
       state: {
         ...state,
-        screen: 'quick-actions',
-        quickActionIndex: 0,
+        screen: 'token-select',
+        activeTokenIndex: 0,
         overrideLeadSymbol: null,
         noticeLine: null,
         lastGesture: 'tap',
@@ -108,12 +113,78 @@ function reduceNarrativeRadar(state: G2HudState, gesture: HudGesture): HudTransi
   return { state, effect: 'none' }
 }
 
-function reduceQuickActions(state: G2HudState, gesture: HudGesture): HudTransition {
+function reduceTokenSelect(state: G2HudState, gesture: HudGesture): HudTransition {
   if (gesture === 'double-tap') {
     return {
       state: {
         ...state,
         screen: 'narrative-radar',
+        activeTokenIndex: 0,
+        overrideLeadSymbol: null,
+        noticeLine: null,
+        lastGesture: '2x-back',
+      },
+      effect: 'render',
+    }
+  }
+
+  const active = selectActiveNarrative(state)
+  const visibleTokens = active ? selectVisibleTokens(state, active) : []
+  // Vertical items: visible coins (0..N-1) + Trading Session shortcut (index N)
+  const optionCount = visibleTokens.length + 1
+
+  if (gesture === 'swipe-down' || gesture === 'swipe-up') {
+    const delta = gesture === 'swipe-down' ? 1 : -1
+    return {
+      state: {
+        ...state,
+        activeTokenIndex: (state.activeTokenIndex + delta + optionCount) % optionCount,
+        noticeLine: null,
+        lastGesture: gesture,
+      },
+      effect: 'render',
+    }
+  }
+
+  if (gesture === 'tap') {
+    if (state.activeTokenIndex >= visibleTokens.length) {
+      return {
+        state: {
+          ...state,
+          screen: 'trading-session',
+          overrideLeadSymbol: null,
+          sessionPositionIndex: 0,
+          sessionActionOpen: false,
+          sessionActionIndex: 0,
+          noticeLine: null,
+          lastGesture: 'tap',
+        },
+        effect: 'render',
+      }
+    }
+    return {
+      state: {
+        ...state,
+        screen: 'quick-actions',
+        quickActionIndex: 0,
+        overrideLeadSymbol: null,
+        noticeLine: null,
+        lastGesture: 'tap',
+      },
+      effect: 'render',
+    }
+  }
+
+  return { state, effect: 'none' }
+}
+
+function reduceQuickActions(state: G2HudState, gesture: HudGesture): HudTransition {
+  if (gesture === 'double-tap') {
+    const backScreen = state.overrideLeadSymbol ? 'narrative-radar' : 'token-select'
+    return {
+      state: {
+        ...state,
+        screen: backScreen,
         overrideLeadSymbol: null,
         noticeLine: null,
         lastGesture: '2x-back',
@@ -135,12 +206,13 @@ function reduceQuickActions(state: G2HudState, gesture: HudGesture): HudTransiti
   }
   if (gesture === 'tap') {
     const leadToken = selectLeadToken(state)
+    const returnScreen = state.overrideLeadSymbol ? 'narrative-radar' : 'quick-actions'
     if (state.quickActionIndex === 0 && leadToken) {
       return {
         state: openConfirmGate(
           { ...state, lastGesture: 'tap' },
           buildOpenOrderProposal(leadToken, 'long', state.preferences.defaultNotionalUsd),
-          'narrative-radar',
+          returnScreen,
         ),
         effect: 'render',
       }
@@ -150,7 +222,7 @@ function reduceQuickActions(state: G2HudState, gesture: HudGesture): HudTransiti
         state: openConfirmGate(
           { ...state, lastGesture: 'tap' },
           buildOpenOrderProposal(leadToken, 'short', state.preferences.defaultNotionalUsd),
-          'narrative-radar',
+          returnScreen,
         ),
         effect: 'render',
       }
@@ -160,7 +232,7 @@ function reduceQuickActions(state: G2HudState, gesture: HudGesture): HudTransiti
         state: openConfirmGate(
           { ...state, lastGesture: 'tap' },
           buildMoveAlertProposal(leadToken, DEFAULT_ALERT_MOVE_PCT),
-          'narrative-radar',
+          returnScreen,
         ),
         effect: 'render',
       }
@@ -215,6 +287,8 @@ export function reduceHudEvent(state: G2HudState, gesture: HudGesture): HudTrans
       return reduceAlertInterrupt(state, gesture)
     case 'narrative-radar':
       return reduceNarrativeRadar(state, gesture)
+    case 'token-select':
+      return reduceTokenSelect(state, gesture)
     case 'quick-actions':
       return reduceQuickActions(state, gesture)
     case 'confirm-gate':

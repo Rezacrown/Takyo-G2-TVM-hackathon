@@ -82,7 +82,11 @@ export function selectLeadToken(state: G2HudState): TokenQuote | null {
   if (!active) return null
   const visible = selectVisibleTokens(state, active)
   if (visible.length === 0) return null
-  return visible[state.activeTokenIndex % visible.length] ?? visible[0] ?? null
+  const idx =
+    state.activeTokenIndex >= 0 && state.activeTokenIndex < visible.length
+      ? state.activeTokenIndex
+      : 0
+  return visible[idx] ?? visible[0] ?? null
 }
 
 export function selectActivePosition(state: G2HudState): DemoPosition | null {
@@ -177,7 +181,7 @@ export function focusPinnedNarrative(state: G2HudState, narrativeId: NarrativeId
 export function openConfirmGate(
   state: G2HudState,
   proposal: TradeProposal,
-  returnScreen: 'narrative-radar' | 'trading-session' = 'narrative-radar',
+  returnScreen: G2HudState['confirmReturnScreen'] = 'narrative-radar',
 ): G2HudState {
   return {
     ...state,

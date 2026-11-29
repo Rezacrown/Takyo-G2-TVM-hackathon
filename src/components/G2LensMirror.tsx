@@ -17,6 +17,7 @@ import { cn } from '../lib/utils.ts'
 
 const SCREEN_LABELS: Record<HudScreen, string> = {
   'narrative-radar': 'Narrative Radar',
+  'token-select': 'Select Coin',
   'quick-actions': 'Quick Actions',
   'confirm-gate': 'Confirm Gate · Demo Only',
   'trading-session': 'Trading Session',
@@ -63,8 +64,9 @@ export function G2LensMirror({
   }, [screen])
 
   const lines = hudText.split('\n')
-  const headlineLine = lines[0] ?? 'TAKYO RADAR'
-  const tokensLine = lines[1] ?? ''
+  const nonEmptyLines = lines.filter(line => line.trim().length > 0)
+  const headlineLine = nonEmptyLines[0] ?? 'TAKYO RADAR'
+  const tokensLine = nonEmptyLines[1] ?? ''
   const isConfirmPending = screen === 'confirm-gate' && confirmStatus === 'pending'
   const isAlertInterrupt = screen === 'alert-interrupt'
 
@@ -163,16 +165,34 @@ export function G2LensMirror({
         </div>
       </div>
 
-      {/* Authentic 2:1 (576x288) green monochrome HUD viewport */}
-      <div className="relative flex aspect-[2/1] flex-col justify-between rounded-xl border border-emerald-500/20 bg-[#050806] px-3 py-2.5 shadow-inner">
-        <pre
+      {/* Spacious green monochrome G2 optical HUD viewport */}
+      <div className="relative flex min-h-[236px] flex-col justify-between gap-3 rounded-xl border border-emerald-500/20 bg-[#050806] px-3 py-3.5 shadow-inner">
+        <div
           data-testid="g2-lens-output"
-          className="g2-lens-text m-0 overflow-x-auto font-mono text-[10px] leading-[1.6] tracking-tight whitespace-pre"
+          className="g2-lens-text flex flex-col gap-1 overflow-x-auto font-mono text-[11px] leading-[1.45] tracking-tight"
         >
-          {lines.join('\n')}
-        </pre>
+          {lines.map((line, idx) => {
+            if (line.trim().length === 0) {
+              return <div key={idx} aria-hidden="true" className="h-1.5" />
+            }
+            const isSelectedOption = line.startsWith('>')
+            const isFooterHint = idx === lines.length - 1 && line.startsWith('[')
+            return (
+              <div
+                key={idx}
+                className={cn(
+                  'whitespace-pre rounded-md px-2 py-0.5 transition-colors',
+                  isSelectedOption && 'bg-emerald-400/15 font-semibold text-emerald-300',
+                  isFooterHint && 'pt-1 text-[10px] opacity-75',
+                )}
+              >
+                {line}
+              </div>
+            )
+          })}
+        </div>
 
-        <div className="flex items-center justify-between gap-2 border-t border-white/8 pt-1.5 text-[10px] text-neutral-400">
+        <div className="flex items-center justify-between gap-2 border-t border-white/8 pt-2 text-[10px] text-neutral-400">
           <span className="truncate">{connectionDetail}</span>
           <span className="shrink-0 font-mono text-neutral-300 tabular-nums">
             {activeIndex + 1}/{pinnedCount} · {lastGesture}

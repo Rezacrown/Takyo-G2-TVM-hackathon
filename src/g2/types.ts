@@ -10,6 +10,7 @@ import type {
 
 export type HudScreen =
   | 'narrative-radar'
+  | 'token-select'
   | 'quick-actions'
   | 'confirm-gate'
   | 'trading-session'
@@ -44,6 +45,12 @@ export type HudLastGesture =
   | 'focus'
   | 'exit'
 
+export type ConfirmReturnScreen =
+  | 'narrative-radar'
+  | 'token-select'
+  | 'quick-actions'
+  | 'trading-session'
+
 export interface G2HudState {
   screen: HudScreen
   preferences: TraderPreferences
@@ -58,7 +65,7 @@ export interface G2HudState {
   sessionActionOpen: boolean
   sessionActionIndex: number
   pendingProposal: TradeProposal | null
-  confirmReturnScreen: 'narrative-radar' | 'trading-session'
+  confirmReturnScreen: ConfirmReturnScreen
   confirmStatus: ConfirmStatus
   confirmReceipt: string | null
   voicePhase: VoicePhase

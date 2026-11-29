@@ -136,36 +136,49 @@ describe('G2 HUD State Machine & Renderer Seam', () => {
     expect(exitStep.effect).toBe('shutdown')
   })
 
-  it('routes 1-Tap Quick Actions and Trading Session risk actions strictly through Confirm Gate before executing', () => {
+  it('routes Narrative -> Select Coin (any coin) -> Vertical Quick Actions -> Confirm Gate and Trading Session risk menu', () => {
     let state = createInitialHudState(createDefaultPreferences())
     state = updateHudRadar(state, makeSampleRadar())
     state = updateHudSession(state, makeSampleSession())
 
-    // 1x Tap on Root Narrative Radar opens Quick Actions for lead token (NEAR)
+    // 1x Tap on Root Narrative Radar opens vertical Select Coin screen
     let step = reduceHudEvent(state, 'tap')
     state = step.state
-    expect(state.screen).toBe('quick-actions')
-    expect(renderRadarHud(state)).toContain('QUICK ACTIONS')
-    expect(renderRadarHud(state)).toContain('LONG $250')
+    expect(state.screen).toBe('token-select')
+    const selectCoinHud = renderRadarHud(state)
+    expect(selectCoinHud).toContain('SELECT COIN')
+    expect(selectCoinHud).toContain('> NEAR')
+    expect(selectCoinHud).toContain('  KAITO')
 
-    // 1x Tap on LONG $250 opens Confirm Gate (NEVER executes immediately)
+    // Swipe Down in Select Coin highlights 2nd coin (KAITO), then 1x Tap opens vertical Quick Actions for KAITO
+    state = reduceHudEvent(state, 'swipe-down').state
+    expect(renderRadarHud(state)).toContain('> KAITO')
+    step = reduceHudEvent(state, 'tap')
+    state = step.state
+    expect(state.screen).toBe('quick-actions')
+    const quickHud = renderRadarHud(state)
+    expect(quickHud).toContain('ACTIONS · KAITO')
+    expect(quickHud).toContain('> LONG $250')
+    expect(quickHud).toContain('  SHORT $250')
+
+    // 1x Tap on LONG $250 opens Confirm Gate for KAITO (NEVER executes immediately)
     step = reduceHudEvent(state, 'tap')
     state = step.state
     expect(step.effect).toBe('render')
     expect(state.screen).toBe('confirm-gate')
     const confirmText = renderRadarHud(state)
     expect(confirmText).toContain('DEMO ONLY')
-    expect(confirmText).toContain('NEAR')
+    expect(confirmText).toContain('KAITO')
     expect(confirmText).toContain('CONFIRM')
 
-    // 2x Tap on Confirm Gate cancels safely back to narrative-radar without executing
+    // 2x Tap on Confirm Gate cancels safely back 1 level to Quick Actions (preserving KAITO!)
     step = reduceHudEvent(state, 'double-tap')
     state = step.state
     expect(step.effect).toBe('render')
-    expect(state.screen).toBe('narrative-radar')
+    expect(state.screen).toBe('quick-actions')
+    expect(renderRadarHud(state)).toContain('ACTIONS · KAITO')
 
-    // Re-open Quick Actions -> select SHORT $250 -> Confirm Gate -> 1x Tap emits execute-trade with confirmed: true
-    state = reduceHudEvent(state, 'tap').state // quick-actions
+    // Swipe Down -> SHORT $250 -> Confirm Gate -> 1x Tap emits execute-trade with confirmed: true for KAITO
     state = reduceHudEvent(state, 'swipe-down').state // SHORT $250
     state = reduceHudEvent(state, 'tap').state // confirm-gate
     const execStep = reduceHudEvent(state, 'tap')
@@ -174,7 +187,7 @@ describe('G2 HUD State Machine & Renderer Seam', () => {
     expect(execStep.executeRequest).toEqual({
       confirmed: true,
       action: 'open_order',
-      symbol: 'NEAR',
+      symbol: 'KAITO',
       side: 'short',
       notionalUsd: 250,
       stopLossPct: 3,
@@ -185,23 +198,26 @@ describe('G2 HUD State Machine & Renderer Seam', () => {
       ok: true,
       configured: true,
       action: 'open_order',
-      symbol: 'NEAR',
+      symbol: 'KAITO',
       ordId: '55443322',
-      message: 'FILLED #55443322 · SHORT NEAR ($250)',
+      message: 'FILLED #55443322 · SHORT KAITO ($250)',
     })
     expect(renderRadarHud(state)).toContain('55443322')
 
-    // Tap Done returns to Trading Session where position risk actions also pass through Confirm Gate
+    // Tap Done returns to Trading Session where vertical position risk actions also pass through Confirm Gate
     state = reduceHudEvent(state, 'tap').state
     expect(state.screen).toBe('trading-session')
     expect(renderRadarHud(state)).toContain('SOL')
 
-    // 1x Tap opens position risk menu (CLOSE 50%, CLOSE ALL, ADD $500 MARGIN)
+    // 1x Tap opens vertical position risk menu (CLOSE 50%, CLOSE ALL, ADD +$500 MARGIN)
     state = reduceHudEvent(state, 'tap').state
-    expect(renderRadarHud(state)).toContain('CLOSE 50%')
-    // Swipe Down twice -> ADD $500 MARGIN -> 1x Tap routes to Confirm Gate
+    const riskHud = renderRadarHud(state)
+    expect(riskHud).toContain('> CLOSE 50%')
+    expect(riskHud).toContain('  CLOSE ALL')
+    expect(riskHud).toContain('  ADD +$500 MARGIN')
+    // Swipe Down twice -> ADD +$500 MARGIN -> 1x Tap routes to Confirm Gate
     state = reduceHudEvent(state, 'swipe-down').state // CLOSE ALL
-    state = reduceHudEvent(state, 'swipe-down').state // ADD $500 MARGIN
+    state = reduceHudEvent(state, 'swipe-down').state // ADD +$500 MARGIN
     state = reduceHudEvent(state, 'tap').state // confirm-gate
     expect(state.screen).toBe('confirm-gate')
     const marginExec = reduceHudEvent(state, 'tap')
@@ -213,7 +229,7 @@ describe('G2 HUD State Machine & Renderer Seam', () => {
       amountUsd: 500,
     })
 
-    // 2x Tap from Trading Session returns to Root Narrative Radar
+    // 2x Tap from Confirm Gate -> Trading Session -> 2x Tap -> Root Narrative Radar
     state = openConfirmGate(
       state,
       {
@@ -227,6 +243,14 @@ describe('G2 HUD State Machine & Renderer Seam', () => {
     )
     state = reduceHudEvent(state, 'double-tap').state // back to trading-session
     expect(state.screen).toBe('trading-session')
+    state = reduceHudEvent(state, 'double-tap').state // back to narrative-radar
+    expect(state.screen).toBe('narrative-radar')
+
+    // 2x Tap back-chain: Quick Actions -> Select Coin -> Narrative Radar
+    state = reduceHudEvent(state, 'tap').state // token-select
+    state = reduceHudEvent(state, 'tap').state // quick-actions
+    state = reduceHudEvent(state, 'double-tap').state // back to token-select
+    expect(state.screen).toBe('token-select')
     state = reduceHudEvent(state, 'double-tap').state // back to narrative-radar
     expect(state.screen).toBe('narrative-radar')
   })
@@ -271,8 +295,13 @@ describe('G2 HUD State Machine & Renderer Seam', () => {
     expect(hudText).not.toContain('ACT')
   })
 
-  it('renders every G2 screen within <= 5 pixel-fitted lines with zero emoji and honors custom USD notional', () => {
-    const customPrefs = sanitizePreferences({ defaultNotionalUsd: 375 })
+  it('renders every G2 screen cleanly within <= 9 lines and <= 272px LVGL height with zero emoji', () => {
+    const customPrefs = sanitizePreferences({
+      defaultNotionalUsd: 375,
+      enabledTokensByNarrative: {
+        'ai-agents': ['NEAR', 'KAITO', 'ACT', 'AI16Z'],
+      },
+    })
     expect(customPrefs.defaultNotionalUsd).toBe(375)
     expect(sanitizePreferences({ defaultNotionalUsd: 4 }).defaultNotionalUsd).toBe(10)
     expect(sanitizePreferences({ defaultNotionalUsd: 5000 }).defaultNotionalUsd).toBe(1000)
@@ -281,30 +310,43 @@ describe('G2 HUD State Machine & Renderer Seam', () => {
     state = updateHudRadar(state, makeSampleRadar())
     state = updateHudSession(state, makeSampleSession())
 
-    const screensToVerify: string[] = [renderRadarHud(state)] // narrative-radar
+    const screensToVerify: string[] = [renderRadarHud(state)] // 1. narrative-radar (with 4 vertical coins)
     expect(screensToVerify[0]).toContain('$375 OKX')
-    expect(screensToVerify[0]).toMatch(/[█▒░]{5,}/)
+    expect(screensToVerify[0]).toMatch(/[█▒]{5,}/)
 
-    state = reduceHudEvent(state, 'tap').state // quick-actions
+    state = reduceHudEvent(state, 'tap').state // 2. token-select (4 coins + TRADING SESSION)
+    expect(state.screen).toBe('token-select')
     screensToVerify.push(renderRadarHud(state))
 
-    state = reduceHudEvent(state, 'tap').state // confirm-gate
+    state = reduceHudEvent(state, 'tap').state // 3. quick-actions
+    expect(state.screen).toBe('quick-actions')
     screensToVerify.push(renderRadarHud(state))
 
-    state = reduceHudEvent(state, 'double-tap').state // back to radar
-    state = reduceHudEvent(state, 'tap').state // quick-actions
+    state = reduceHudEvent(state, 'tap').state // 4. confirm-gate
+    expect(state.screen).toBe('confirm-gate')
+    screensToVerify.push(renderRadarHud(state))
+
+    state = reduceHudEvent(state, 'double-tap').state // back to quick-actions
     state = reduceHudEvent(state, 'swipe-down').state // SHORT
     state = reduceHudEvent(state, 'swipe-down').state // SET ALERT
     state = reduceHudEvent(state, 'swipe-down').state // TRADING SESSION
-    state = reduceHudEvent(state, 'tap').state // trading-session
+    state = reduceHudEvent(state, 'tap').state // 5. trading-session
+    expect(state.screen).toBe('trading-session')
+    screensToVerify.push(renderRadarHud(state))
+
+    state = reduceHudEvent(state, 'tap').state // 6. trading-session vertical risk menu
+    screensToVerify.push(renderRadarHud(state))
+
+    state = reduceHudEvent(state, 'long-press').state // 7. voice-capture
+    expect(state.screen).toBe('voice-capture')
     screensToVerify.push(renderRadarHud(state))
 
     for (const screenText of screensToVerify) {
       const lines = screenText.split('\n')
-      expect(lines.length).toBeLessThanOrEqual(5)
+      expect(lines.length).toBeLessThanOrEqual(9)
       expect(screenText).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u)
       const measured = measureTextWrap(screenText, G2_MAX_CONTENT_WIDTH_PX)
-      expect(measured.lineCount).toBeLessThanOrEqual(5)
+      expect(measured.lineCount).toBeLessThanOrEqual(9)
       expect(measured.height).toBeLessThanOrEqual(272)
     }
   })
@@ -390,12 +432,14 @@ describe('G2 HUD State Machine & Renderer Seam', () => {
     const alertHud = renderRadarHud(state)
     expect(alertHud).toContain('ALERT HIT')
     expect(alertHud).toContain('SOL')
-    expect(measureTextWrap(alertHud, G2_MAX_CONTENT_WIDTH_PX).lineCount).toBeLessThanOrEqual(5)
+    const alertMeasured = measureTextWrap(alertHud, G2_MAX_CONTENT_WIDTH_PX)
+    expect(alertMeasured.lineCount).toBeLessThanOrEqual(9)
+    expect(alertMeasured.height).toBeLessThanOrEqual(272)
 
     const actStep = reduceHudEvent(state, 'tap')
     expect(actStep.effect).toBe('ack-alert')
     expect(actStep.ackAlertId).toBe('al_sol_1')
     expect(actStep.state.screen).toBe('quick-actions')
-    expect(renderRadarHud(actStep.state)).toContain('QUICK ACTIONS · SOL')
+    expect(renderRadarHud(actStep.state)).toContain('ACTIONS · SOL')
   })
 })

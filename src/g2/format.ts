@@ -9,7 +9,10 @@ const LINE_BUDGET_PX = 554
 const BAR_BLOCKS = 8
 
 export function stripEmoji(text: string): string {
-  return text.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '').replace(/\s+/g, ' ').trim()
+  return text
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
+    .replace(/[\r\n\t]+/g, ' ')
+    .trimEnd()
 }
 
 export function fitLine(text: string): string {
