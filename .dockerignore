@@ -1,0 +1,14 @@
+node_modules
+dist
+dist-server
+tmp-e2e
+.env
+.env.*
+*.ehpk
+*.log
+.git
+.gitignore
+.DS_Store
+tests
+docs
+scripts

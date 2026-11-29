@@ -1,5 +1,7 @@
 node_modules/
 dist/
+dist-server/
+tmp-e2e/
 .env
 .env.*
 !.env.example
