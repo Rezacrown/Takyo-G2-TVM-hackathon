@@ -7,4 +7,5 @@ tmp-e2e/
 !.env.example
 *.log
 *.ehpk
+!releases/takyo.ehpk
 .DS_Store

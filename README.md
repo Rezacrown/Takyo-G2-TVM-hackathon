@@ -6,7 +6,7 @@ Built for **Heads Up: Even Realities Hackathon by TVM Ventures & Daos Hub** — 
 
 - **Live Deployment (Companion WebView + API):** [https://takyo.rezacrown.fun](https://takyo.rezacrown.fun)
 - **Health Check:** [https://takyo.rezacrown.fun/health](https://takyo.rezacrown.fun/health)
-- **Even Hub Package ID:** `com.rezacrown.takyo` (SDK `0.0.16`, `min_app_version 2.2.10`)
+- **Even Hub Package (`com.rezacrown.takyo`, SDK `0.0.16`):** [releases/takyo.ehpk](./releases/takyo.ehpk) *(also available on [Release `v0.1.0`](https://github.com/Rezacrown/G2-TVM-hackathon/releases/tag/v0.1.0))*
 
 > **Money Safety:** Takyo executes exclusively against **OKX V5 Demo Trading** (unconditional `x-simulated-trading: 1` header, virtual funds only). Zero real funds, zero custody, zero withdrawal endpoints, mandatory on-glasses **Confirm Gate** (`confirmed: true`), server-side `TAKYO_MAX_ORDER_USD` risk cap, and informational sentiment only — **not financial advice**.
 
