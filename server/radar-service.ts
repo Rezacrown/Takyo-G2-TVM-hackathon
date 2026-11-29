@@ -37,6 +37,7 @@ export class RadarService {
     this.rssNews = new RssNewsClient({ fetchFn: deps.fetchFn, now: this.now })
     this.sentiment = new SentimentEngine({
       groqApiKey: deps.config.groqApiKey,
+      groqLlmModel: deps.config.groqLlmModel,
       fetchFn: deps.fetchFn,
       now: this.now,
     })

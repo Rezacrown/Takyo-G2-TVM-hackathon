@@ -221,7 +221,7 @@ describe('Backend HTTP Seam', () => {
     expect(health.rssHealthyFeeds).toBe(3)
   })
 
-  it('uses Groq llama-3.3-70b-versatile when GROQ_API_KEY is configured and caches per language', async () => {
+  it('uses Groq qwen/qwen3.8-27b when GROQ_API_KEY is configured and caches per language', async () => {
     const { ALL_CATALOG_SYMBOLS, toOkxSwapInstId } = await import('../src/shared/catalog.ts')
 
     let groqCalls = 0
@@ -251,7 +251,7 @@ describe('Backend HTTP Seam', () => {
       if (url.includes('api.groq.com/openai/v1/chat/completions')) {
         groqCalls += 1
         const parsedBody = JSON.parse(String(init?.body ?? '{}'))
-        expect(parsedBody.model).toBe('llama-3.3-70b-versatile')
+        expect(parsedBody.model).toBe('qwen/qwen3.8-27b')
         return new Response(
           JSON.stringify({
             choices: [

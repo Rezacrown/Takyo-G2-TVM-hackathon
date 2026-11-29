@@ -8,8 +8,9 @@ import type {
   TokenQuote,
 } from '../src/shared/types.ts'
 
+import { DEFAULT_GROQ_LLM_MODEL } from './config.ts'
+
 const GROQ_CHAT_URL = 'https://api.groq.com/openai/v1/chat/completions'
-const GROQ_MODEL = 'llama-3.3-70b-versatile'
 const SENTIMENT_CACHE_TTL_MS = 5 * 60 * 1000
 
 const BULLISH_TERMS = [
@@ -237,6 +238,7 @@ interface GroqSentimentCacheEntry {
 
 export class SentimentEngine {
   private readonly groqApiKey?: string
+  private readonly groqLlmModel: string
   private readonly fetchFn: typeof fetch
   private readonly now: () => number
   private readonly groqCache = new Map<LanguageCode, GroqSentimentCacheEntry>()
@@ -244,11 +246,13 @@ export class SentimentEngine {
   constructor(
     deps: {
       groqApiKey?: string
+      groqLlmModel?: string
       fetchFn?: typeof fetch
       now?: () => number
     } = {},
   ) {
     this.groqApiKey = deps.groqApiKey
+    this.groqLlmModel = deps.groqLlmModel ?? DEFAULT_GROQ_LLM_MODEL
     this.fetchFn = deps.fetchFn ?? fetch
     this.now = deps.now ?? (() => Date.now())
   }
@@ -326,7 +330,7 @@ export class SentimentEngine {
           'content-type': 'application/json',
         },
         body: JSON.stringify({
-          model: GROQ_MODEL,
+          model: this.groqLlmModel,
           temperature: 0.2,
           response_format: { type: 'json_object' },
           messages: [

@@ -12,17 +12,16 @@ import type {
   VoiceIntentResponse,
   VoiceIntentToolName,
 } from '../src/shared/types.ts'
-import type { ServerConfig } from './config.ts'
+import { DEFAULT_GROQ_LLM_MODEL, type ServerConfig } from './config.ts'
 import type { OkxPublicClient } from './okx-public.ts'
 
 const GROQ_WHISPER_URL = 'https://api.groq.com/openai/v1/audio/transcriptions'
 const GROQ_CHAT_URL = 'https://api.groq.com/openai/v1/chat/completions'
 const GROQ_WHISPER_MODEL = 'whisper-large-v3-turbo'
-const GROQ_LLM_MODEL = 'llama-3.3-70b-versatile'
 const DEFAULT_SL_PCT = 3
 
 const WHISPER_DOMAIN_PROMPT = [
-  'Crypto trading voice commands in English and Bahasa Indonesia.',
+  'Crypto trading Voice Intent phrases in English and Bahasa Indonesia.',
   'Tokens:',
   ALL_CATALOG_SYMBOLS.join(', '),
   'Terms: long, short, buy, sell, beli, jual, close, tutup, setengah, semua, add margin, tambah margin, alert, ingatkan, stop loss, trading session, narrative radar.',
@@ -270,7 +269,7 @@ export function parseDeterministicVoiceIntent(
     const symbol = extractSymbolFromText(transcript, fallbackSymbol)
     if (!symbol) return null
 
-    const pctMatch = lower.match(/(?:\+\/-|±|[+-])?\s*(\d+(?:\.\d+)?)\s*%/)
+    const pctMatch = lower.match(/(?:\+\/-|±|[+-])?\s*(\d+(?:\.\d+)?)\s*(?:%|percent|persen)/i)
     if (pctMatch?.[1]) {
       return {
         tool: 'propose_price_alert',
@@ -530,7 +529,7 @@ export class VoiceIntentService {
           'content-type': 'application/json',
         },
         body: JSON.stringify({
-          model: GROQ_LLM_MODEL,
+          model: this.config.groqLlmModel ?? DEFAULT_GROQ_LLM_MODEL,
           temperature: 0,
           tools: VOICE_TOOLS,
           tool_choice: 'auto',

@@ -27,7 +27,7 @@ Panduan teknis untuk developer yang ingin menjalankan, menguji, membungkus `.ehp
    cp .env.example .env
    ```
 3. Isi API key gratis (tanpa kartu kredit & tanpa KYC) sesuai panduan lengkap di [docs/setup-api-keys.md](./setup-api-keys.md):
-   - `GROQ_API_KEY` — untuk Voice STT (`whisper-large-v3-turbo`), Native LLM Tool Calling (`llama-3.3-70b-versatile`), dan ringkasan sentimen narasi.
+   - `GROQ_API_KEY` — untuk Voice STT (`whisper-large-v3-turbo`), Native LLM Tool Calling (`qwen/qwen3.8-27b`, bisa diubah lewat `GROQ_LLM_MODEL`), dan ringkasan sentimen narasi.
    - `OKX_DEMO_API_KEY`, `OKX_DEMO_SECRET_KEY`, `OKX_DEMO_PASSPHRASE` — untuk eksekusi order, posisi live, Add Margin, dan Order History di **OKX V5 Demo Trading** (`x-simulated-trading: 1`).
    - `TAKYO_MAX_ORDER_USD` — batas maksimum nominal per order (default `1000`).
 
@@ -93,7 +93,7 @@ npm run simulate
 │   ├── okx-public.ts            # Live OKX V5 public SWAP tickers, funding rates & instruments (ctVal/lotSz/minSz)
 │   ├── okx-demo.ts              # Signed OKX V5 Demo adapter (unconditional x-simulated-trading: 1, guardrails)
 │   ├── rss-feeds.ts             # Live 4-source RSS fetcher & keyword/sentiment scorer (5-min cache)
-│   ├── sentiment.ts             # Groq llama-3.3-70b-versatile narrative summarizer + deterministic EN/ID fallback
+│   ├── sentiment.ts             # Groq qwen/qwen3.8-27b narrative summarizer + deterministic EN/ID fallback
 │   ├── voice-intent.ts          # PCM16→WAV wrapper + Groq Whisper STT + 5-tool LLM parser (proposal-only!)
 │   ├── alerts-store.ts          # Live Price Alerts store & evaluator (above / below / move_pct)
 │   └── radar-service.ts         # Orchestrates live OKX + RSS + Sentiment + triggered alerts

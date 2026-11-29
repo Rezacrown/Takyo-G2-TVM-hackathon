@@ -272,7 +272,7 @@ describe('Backend HTTP Seam — Price Alerts (#5) & Voice Intent (#4)', () => {
       if (url.includes('api.groq.com/openai/v1/chat/completions')) {
         groqToolsCalled = true
         const parsed = JSON.parse(String(init?.body ?? '{}'))
-        expect(parsed.model).toBe('llama-3.3-70b-versatile')
+        expect(parsed.model).toBe('qwen/qwen3.8-27b')
         expect(Array.isArray(parsed.tools)).toBe(true)
         expect(parsed.tools).toHaveLength(5)
         return new Response(
