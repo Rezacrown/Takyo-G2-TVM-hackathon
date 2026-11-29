@@ -27,12 +27,15 @@ import {
   PREFERENCES_STORAGE_KEY,
   saveBrowserPreferences,
 } from './lib/preferences.ts'
-import { toggleNarrativeToken, togglePinnedNarrative } from './shared/catalog.ts'
+import {
+  sanitizeNotionalUsd,
+  toggleNarrativeToken,
+  togglePinnedNarrative,
+} from './shared/catalog.ts'
 import type {
   HealthResponse,
   LanguageCode,
   NarrativeId,
-  NotionalUsd,
   TraderPreferences,
 } from './shared/types.ts'
 
@@ -206,15 +209,17 @@ export function App() {
   )
 
   const handleChangeNotional = useCallback(
-    (defaultNotionalUsd: NotionalUsd) => {
+    (amountUsd: number) => {
       const current = hudStateRef.current
-      const nextPrefs: TraderPreferences = { ...current.preferences, defaultNotionalUsd }
+      const sanitized = sanitizeNotionalUsd(amountUsd, health?.maxOrderUsd)
+      const nextPrefs: TraderPreferences = { ...current.preferences, defaultNotionalUsd: sanitized }
       const nextState = updateHudPreferences(current, nextPrefs)
       hudStateRef.current = nextState
       setHudState(nextState)
       persistPreferences(nextPrefs)
+      showToast(`Default quick-order set to $${sanitized} USD`)
     },
-    [persistPreferences],
+    [health?.maxOrderUsd, persistPreferences, showToast],
   )
 
   const handleFocusOnG2 = useCallback((narrativeId: NarrativeId) => {

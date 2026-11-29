@@ -2,14 +2,26 @@ import type {
   LanguageCode,
   NarrativeDefinition,
   NarrativeId,
-  NotionalUsd,
   TraderPreferences,
 } from './types.ts'
 
 export const MIN_PINNED_NARRATIVES = 1
 export const MAX_PINNED_NARRATIVES = 5
 
-export const ALLOWED_NOTIONALS: readonly NotionalUsd[] = [100, 250, 500] as const
+export const PRESET_NOTIONALS = [100, 250, 500] as const
+export const DEFAULT_NOTIONAL_USD = 250
+export const MIN_NOTIONAL_USD = 10
+export const MAX_NOTIONAL_USD = 1000
+
+export function sanitizeNotionalUsd(raw: unknown, maxUsd: number = MAX_NOTIONAL_USD): number {
+  const effectiveMax = Number.isFinite(maxUsd) && maxUsd >= MIN_NOTIONAL_USD ? Math.floor(maxUsd) : MAX_NOTIONAL_USD
+  const numeric = typeof raw === 'number' ? raw : typeof raw === 'string' ? Number.parseFloat(raw) : Number.NaN
+  if (!Number.isFinite(numeric)) return DEFAULT_NOTIONAL_USD
+  const rounded = Math.round(numeric)
+  if (rounded < MIN_NOTIONAL_USD) return MIN_NOTIONAL_USD
+  if (rounded > effectiveMax) return effectiveMax
+  return rounded
+}
 
 /**
  * Verified 8-Narrative Live Catalog (31 OKX V5 Perpetual USDT-SWAP symbols).
@@ -182,12 +194,7 @@ export function sanitizePreferences(raw: unknown): TraderPreferences {
   }
 
   const language: LanguageCode = candidate.language === 'id' ? 'id' : 'en'
-  const defaultNotionalUsd: NotionalUsd =
-    candidate.defaultNotionalUsd === 100 ||
-    candidate.defaultNotionalUsd === 250 ||
-    candidate.defaultNotionalUsd === 500
-      ? candidate.defaultNotionalUsd
-      : 250
+  const defaultNotionalUsd = sanitizeNotionalUsd(candidate.defaultNotionalUsd)
 
   return {
     pinnedNarrativeIds,

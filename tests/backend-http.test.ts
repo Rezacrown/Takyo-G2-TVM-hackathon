@@ -76,6 +76,7 @@ describe('Backend HTTP Seam', () => {
       okxPublicReachable: true,
       groqConfigured: true,
       okxDemoConfigured: false,
+      maxOrderUsd: 1000,
       rssCacheTimestamp: null,
       rssHealthyFeeds: 0,
       rssFeedCount: 4,

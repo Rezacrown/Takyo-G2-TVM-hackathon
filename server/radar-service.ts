@@ -49,6 +49,7 @@ export class RadarService {
       okxPublicReachable,
       groqConfigured: Boolean(this.config.groqApiKey),
       okxDemoConfigured: isOkxDemoConfigured(this.config),
+      maxOrderUsd: this.config.maxOrderUsd,
       rssCacheTimestamp: rssStatus.rssCacheTimestamp,
       rssHealthyFeeds: rssStatus.rssHealthyFeeds,
       rssFeedCount: rssStatus.rssFeedCount,

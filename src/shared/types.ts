@@ -12,8 +12,6 @@ export type SentimentDirection = 'BULL' | 'NEUTRAL' | 'BEAR'
 
 export type LanguageCode = 'en' | 'id'
 
-export type NotionalUsd = 100 | 250 | 500
-
 export interface NarrativeDefinition {
   id: NarrativeId
   name: string
@@ -84,6 +82,7 @@ export interface HealthResponse {
   okxPublicReachable: boolean
   groqConfigured: boolean
   okxDemoConfigured: boolean
+  maxOrderUsd: number
   rssCacheTimestamp: string | null
   rssHealthyFeeds: number
   rssFeedCount: number
@@ -93,5 +92,5 @@ export interface TraderPreferences {
   pinnedNarrativeIds: NarrativeId[]
   enabledTokensByNarrative: Record<NarrativeId, string[]>
   language: LanguageCode
-  defaultNotionalUsd: NotionalUsd
+  defaultNotionalUsd: number
 }

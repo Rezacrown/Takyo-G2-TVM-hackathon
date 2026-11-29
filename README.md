@@ -13,7 +13,7 @@ Built for **Heads Up: Even Realities Hackathon by TVM Ventures & Daos Hub** — 
 Active crypto traders constantly switch between news feeds, price charts, funding monitors, and exchanges just to see which market **Narrative** is heating up and react before the move passes. **Takyo** condenses that entire loop into two tightly linked surfaces:
 
 1. **Even G2 Optical HUD (`576 × 288` monochrome green):** Glance through up to 5 **Pinned Narratives** (from an 8-sector live catalog: *AI Agents, TON & L1 with `GRAM`, DePIN, Gaming, DeFi, RWA, Layer 2, Memes*), seeing live OKX prices, funding rates, a 0–100 **Sentiment Score**, and a 1-line **Driver** — then act in seconds via **1-Tap Quick Actions** or **Hold-to-Speak Voice Intent** (Groq Whisper + native LLM tool calling), always gated by a mandatory on-glasses **Confirm Gate**.
-2. **Responsive Companion WebView (`shadcn` `neutral` theme):** Mobile-first control panel inside the Even Realities phone app (and a clean 2-column desktop workspace in any browser) featuring a **Live G2 Lens Mirror**, Narrative/token curation, full live RSS headlines, `EN`/`ID` language preference, live **Trading Session** positions, real **Order History**, and **Price Alerts**.
+2. **Companion WebView (`shadcn` `neutral` theme):** Unified centered mobile-width (`430px`) shell across mobile WebView and desktop browsers with 5 bottom pill tabs (`Home`, `Market`, `Trade`, `History`, `Settings`) featuring a **Live G2 Lens Mirror**, Narrative descriptions + Narrative/News sentiment, coin curation for G2, expandable live RSS headlines, `EN`/`ID` language selector, preset + custom USD quick-order notional, live **Trading Session** positions, real **Order History**, and **Price Alerts**.
 
 ```mermaid
 flowchart LR

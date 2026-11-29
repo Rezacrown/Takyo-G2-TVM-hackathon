@@ -172,4 +172,17 @@ describe('G2 HUD State Machine & Renderer Seam', () => {
     expect(measured.lineCount).toBeLessThanOrEqual(5)
     expect(measured.height).toBeLessThanOrEqual(272)
   })
+
+  it('persists custom USD quick-order notional within safe bounds and renders it on the G2 HUD', async () => {
+    const { sanitizePreferences } = await import('../src/shared/catalog.ts')
+
+    const customPrefs = sanitizePreferences({ defaultNotionalUsd: 375 })
+    expect(customPrefs.defaultNotionalUsd).toBe(375)
+    expect(sanitizePreferences({ defaultNotionalUsd: 4 }).defaultNotionalUsd).toBe(10)
+    expect(sanitizePreferences({ defaultNotionalUsd: 5000 }).defaultNotionalUsd).toBe(1000)
+
+    let state = createInitialHudState(customPrefs)
+    state = updateHudRadar(state, makeSampleRadar())
+    expect(renderRadarHud(state)).toContain('$375 OKX')
+  })
 })

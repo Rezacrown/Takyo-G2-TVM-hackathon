@@ -5,7 +5,7 @@
 ## Context pointers
 
 - **Spec & task graph**: Read parent spec `#1` and child tickets `#2`–`#6` via `gh issue view <n> --comments` before starting any implementation slice.
-- **Companion UI design**: Inspect `docs/design/webview-reference.png` whenever building or modifying companion WebView screens (`shadcn` `neutral` preset, mobile-first with responsive 2-column desktop layout).
+- **Companion UI design**: Inspect `docs/design/webview-reference.png` whenever building or modifying companion WebView screens (`shadcn` `neutral` preset, unified centered `430px` mobile-width shell across mobile and desktop with 5 bottom pill tabs: `Home`, `Market`, `Trade`, `History`, `Settings`).
 - **API credentials & Coolify deploy**: Consult `docs/setup-api-keys.md` when configuring `.env`, OKX Demo, Groq, or Docker/Coolify settings.
 - **Even G2 hardware, SDK `0.0.16` & hackathon rules**: Consult `docs/research/even-realities-g2-hackathon.md` when working with containers, audio PCM, `app.json`, `.ehpk` packaging, or submission requirements.
 
