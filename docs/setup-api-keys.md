@@ -90,7 +90,7 @@ Setelah kode & `Dockerfile` siap di repo `Rezacrown/G2-TVM-hackathon`:
 1. Di dashboard **Coolify**, klik **+ New Resource → Public/Private Git Repository** dan pilih repo `Rezacrown/G2-TVM-hackathon` branch `main`.
 2. **Build Pack:** pilih **`Dockerfile`** (Coolify otomatis membaca `Dockerfile` di root repo).
 3. **Ports Exposes:** `3000` (health check otomatis tersedia di `GET /health`).
-4. **Domains:** masukkan domain HTTPS kamu, misalnya `https://takyo.domainkamu.com`.
+4. **Domains:** masukkan domain HTTPS kamu, misalnya `https://takyo.rezacrown.fun`.
 5. **Environment Variables:** tempel 4 variabel utama (`GROQ_API_KEY`, `OKX_DEMO_API_KEY`, `OKX_DEMO_SECRET_KEY`, `OKX_DEMO_PASSPHRASE`).
-6. Klik **Deploy** → verifikasi buka `https://takyo.domainkamu.com/health` (harus merespons `{"ok":true,...}`) dan buka `https://takyo.domainkamu.com` untuk langsung melihat dashboard **Takyo**!
-7. Setelah domain Coolify hidup, kabari aku domain HTTPS-nya supaya aku masukkan ke `app.json` (`network.whitelist`) dan kita build ulang paket final `takyo.ehpk` untuk submit DoraHacks.
+6. Klik **Deploy** → verifikasi buka `https://takyo.rezacrown.fun/health` (harus merespons `{"ok":true,...}`) dan buka `https://takyo.rezacrown.fun` untuk langsung melihat dashboard **Takyo**!
+7. Domain `https://takyo.rezacrown.fun` sudah langsung terdaftar di `app.json` (`network.whitelist`), jadi paket final `takyo.ehpk` akan langsung mengarah ke server Coolify kamu.

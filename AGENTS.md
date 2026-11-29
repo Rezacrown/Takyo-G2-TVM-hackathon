@@ -18,7 +18,7 @@
   - Resolve `OsEventTypeList.CLICK_EVENT` (`0`) and `currentSelectItemIndex` (`0`) strictly inside non-null envelope checks (protobuf omits zero values on the wire); check `DOUBLE_CLICK_EVENT` before `CLICK_EVENT`.
   - Call `bridge.shutDownPageContainer(1)` on root-page double-tap and serialize all bridge render/storage calls.
   - Persist state via `bridge.setLocalStorage` (`setBackgroundState` does not exist in `0.0.16`); tear down mic/listeners on `SYSTEM_EXIT_EVENT` / `ABNORMAL_EXIT_EVENT`, not `FOREGROUND_EXIT_EVENT`.
-  - Declare exact full origins (`https://...`, no wildcards) in `app.json` `network.whitelist`, return matching CORS + `OPTIONS 204` headers from the backend, keep `name` (`Takyo`) free of `"Even"` and `"Telegram"`, and keep all API keys server-side.
+  - Declare exact full origins (`https://takyo.rezacrown.fun`, no wildcards) in `app.json` `network.whitelist`, return matching CORS + `OPTIONS 204` headers from the backend, keep `name` (`Takyo`) free of `"Even"` and `"Telegram"`, and keep all API keys server-side.
 - **Headless simulator gate**: Verify G2 HUD changes on this Linux VM with Vite + `xvfb-run -a evenhub-simulator http://127.0.0.1:5173 --automation-port 9898` using `GET /api/screenshot/glasses` (RGBA `576×288`), `POST /api/input`, and zero errors in `GET /api/console`.
 
 ## Agent skills
