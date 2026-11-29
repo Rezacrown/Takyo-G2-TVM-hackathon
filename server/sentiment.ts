@@ -3,6 +3,7 @@ import type {
   NarrativeDefinition,
   NarrativeId,
   NewsItem,
+  NewsSentimentSummary,
   SentimentDirection,
   TokenQuote,
 } from '../src/shared/types.ts'
@@ -51,6 +52,7 @@ const BEARISH_TERMS = [
   'lawsuit',
   'sec',
   'ban',
+  'bans',
   'selloff',
   'sell-off',
   'liquidation',
@@ -97,15 +99,51 @@ function sanitizeDriverText(input: string): string {
     .slice(0, 110)
 }
 
+function headlinePolarityScore(title: string): number {
+  let score = 0
+  const words = title.toLowerCase().split(/[^a-z0-9-]+/)
+  for (const word of words) {
+    if (BULLISH_TERMS.includes(word)) score += 1
+    if (BEARISH_TERMS.includes(word)) score -= 1
+  }
+  return score
+}
+
+export function classifyHeadlineSentiment(title: string): SentimentDirection {
+  const polarity = headlinePolarityScore(title)
+  if (polarity > 0) return 'BULL'
+  if (polarity < 0) return 'BEAR'
+  return 'NEUTRAL'
+}
+
+export function summarizeNewsSentiment(news: readonly NewsItem[]): NewsSentimentSummary {
+  let bullishCount = 0
+  let bearishCount = 0
+  let neutralCount = 0
+
+  for (const item of news) {
+    if (item.sentiment === 'BULL') bullishCount += 1
+    else if (item.sentiment === 'BEAR') bearishCount += 1
+    else neutralCount += 1
+  }
+
+  const direction: SentimentDirection =
+    bullishCount > bearishCount ? 'BULL' : bearishCount > bullishCount ? 'BEAR' : 'NEUTRAL'
+
+  return {
+    direction,
+    bullishCount,
+    bearishCount,
+    neutralCount,
+    totalCount: news.length,
+  }
+}
+
 function headlineSentimentDelta(news: NewsItem[]): number {
   if (news.length === 0) return 0
   let delta = 0
   for (const item of news.slice(0, 5)) {
-    const words = item.title.toLowerCase().split(/[^a-z0-9-]+/)
-    for (const word of words) {
-      if (BULLISH_TERMS.includes(word)) delta += 3.5
-      if (BEARISH_TERMS.includes(word)) delta -= 3.5
-    }
+    delta += headlinePolarityScore(item.title) * 3.5
   }
   return Math.max(-18, Math.min(18, delta))
 }

@@ -1,5 +1,6 @@
 import { NARRATIVE_CATALOG } from '../src/shared/catalog.ts'
 import type { NarrativeId, NewsItem } from '../src/shared/types.ts'
+import { classifyHeadlineSentiment } from './sentiment.ts'
 
 export interface RssFeedSource {
   name: string
@@ -109,6 +110,7 @@ export function parseRssXml(xml: string, sourceName: string): NewsItem[] {
       source: sourceName,
       publishedAt,
       matchedNarratives: matchHeadlineToNarratives(title),
+      sentiment: classifyHeadlineSentiment(title),
     })
   }
 

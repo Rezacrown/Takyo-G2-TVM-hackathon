@@ -18,6 +18,7 @@ export interface NarrativeDefinition {
   id: NarrativeId
   name: string
   shortName: string
+  description: Record<LanguageCode, string>
   symbols: readonly string[]
   keywords: readonly string[]
 }
@@ -40,12 +41,22 @@ export interface NewsItem {
   source: string
   publishedAt: string | null
   matchedNarratives: NarrativeId[]
+  sentiment: SentimentDirection
+}
+
+export interface NewsSentimentSummary {
+  direction: SentimentDirection
+  bullishCount: number
+  bearishCount: number
+  neutralCount: number
+  totalCount: number
 }
 
 export interface NarrativeSnapshot {
   id: NarrativeId
   name: string
   shortName: string
+  description: string
   sentimentScore: number
   sentimentDirection: SentimentDirection
   driver: string
@@ -53,6 +64,7 @@ export interface NarrativeSnapshot {
   avgFundingRate: number | null
   tokens: TokenQuote[]
   news: NewsItem[]
+  newsSentiment: NewsSentimentSummary
 }
 
 export interface RadarResponse {

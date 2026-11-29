@@ -22,6 +22,7 @@ function makeSampleRadar(): RadarResponse {
     id: def.id,
     name: def.name,
     shortName: def.shortName,
+    description: def.description.en,
     sentimentScore: 76 - idx * 5,
     sentimentDirection: idx <= 2 ? 'BULL' : idx <= 5 ? 'NEUTRAL' : 'BEAR',
     driver: `${def.symbols[0]} leads sector rotation with rising live OKX volume and strong funding momentum across perpetual swaps`,
@@ -38,6 +39,13 @@ function makeSampleRadar(): RadarResponse {
       timestamp: '2026-11-28T10:00:00.000Z',
     })),
     news: [],
+    newsSentiment: {
+      direction: 'NEUTRAL',
+      bullishCount: 0,
+      bearishCount: 0,
+      neutralCount: 0,
+      totalCount: 0,
+    },
   }))
 
   return {

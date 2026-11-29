@@ -185,14 +185,21 @@ describe('Backend HTTP Seam', () => {
 
     const aiAgents = enData.narratives.find((n: { id: string }) => n.id === 'ai-agents')
     const gaming = enData.narratives.find((n: { id: string }) => n.id === 'gaming')
+    expect(aiAgents.description.length).toBeGreaterThan(15)
     expect(aiAgents.sentimentDirection).toBe('BULL')
     expect(aiAgents.sentimentScore).toBeGreaterThanOrEqual(65)
     expect(aiAgents.news.some((item: { title: string }) => item.title.includes('Bittensor TAO'))).toBe(true)
+    expect(aiAgents.news[0].sentiment).toBe('BULL')
+    expect(aiAgents.newsSentiment.direction).toBe('BULL')
+    expect(aiAgents.newsSentiment.bullishCount).toBeGreaterThanOrEqual(1)
     expect(aiAgents.tokens[0].fundingRate).toBeCloseTo(0.0004, 6)
     expect(aiAgents.driver.length).toBeGreaterThan(5)
 
     expect(gaming.sentimentDirection).toBe('BEAR')
     expect(gaming.sentimentScore).toBeLessThanOrEqual(40)
+    expect(gaming.news[0].sentiment).toBe('BEAR')
+    expect(gaming.newsSentiment.direction).toBe('BEAR')
+    expect(gaming.newsSentiment.bearishCount).toBeGreaterThanOrEqual(1)
 
     // Second request within 5-minute RSS cache window should NOT re-fetch RSS feeds
     currentMs += 60_000
@@ -204,6 +211,7 @@ describe('Backend HTTP Seam', () => {
 
     const aiAgentsId = idData.narratives.find((n: { id: string }) => n.id === 'ai-agents')
     expect(aiAgentsId.driver).not.toBe(aiAgents.driver)
+    expect(aiAgentsId.description).not.toBe(aiAgents.description)
 
     // /health should now report the live RSS cache timestamp and healthy feed count
     const healthRes = await app.fetch(new Request('http://localhost/health'))

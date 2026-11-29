@@ -9,7 +9,11 @@ import type {
 import { isOkxDemoConfigured, type ServerConfig } from './config.ts'
 import { OkxPublicClient } from './okx-public.ts'
 import { RssNewsClient } from './rss-feeds.ts'
-import { SentimentEngine, type NarrativeInputMetrics } from './sentiment.ts'
+import {
+  SentimentEngine,
+  summarizeNewsSentiment,
+  type NarrativeInputMetrics,
+} from './sentiment.ts'
 
 export class RadarService {
   private readonly config: ServerConfig
@@ -102,6 +106,7 @@ export class RadarService {
         id: input.definition.id,
         name: input.definition.name,
         shortName: input.definition.shortName,
+        description: input.definition.description[lang],
         sentimentScore: sentimentResult.sentimentScore,
         sentimentDirection: sentimentResult.sentimentDirection,
         driver: sentimentResult.driver,
@@ -109,6 +114,7 @@ export class RadarService {
         avgFundingRate: input.avgFundingRate,
         tokens: input.tokens,
         news: input.news,
+        newsSentiment: summarizeNewsSentiment(input.news),
       }
     })
 
