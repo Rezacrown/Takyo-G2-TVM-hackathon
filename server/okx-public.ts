@@ -4,6 +4,7 @@ import type { TokenQuote } from '../src/shared/types.ts'
 const OKX_BASE_URL = 'https://www.okx.com'
 const MARKET_CACHE_TTL_MS = 20_000
 const HEALTH_CACHE_TTL_MS = 30_000
+const INSTRUMENTS_CACHE_TTL_MS = 60 * 60 * 1000
 
 interface OkxTickerRow {
   instId: string
@@ -17,6 +18,24 @@ interface OkxTickerRow {
 interface OkxFundingRow {
   instId: string
   fundingRate: string
+}
+
+interface OkxInstrumentRow {
+  instId: string
+  ctVal: string
+  lotSz: string
+  minSz: string
+  tickSz: string
+}
+
+export interface OkxInstrumentSpec {
+  instId: string
+  ctVal: number
+  lotSz: number
+  lotSzStr: string
+  minSz: number
+  tickSz: number
+  tickSzStr: string
 }
 
 interface OkxEnvelope<T> {
@@ -34,6 +53,7 @@ export class OkxPublicClient {
   private readonly fetchFn: typeof fetch
   private readonly now: () => number
   private marketCache: OkxPublicMarketSnapshot | null = null
+  private instrumentsCache: { specs: Map<string, OkxInstrumentSpec>; fetchedAt: number } | null = null
   private lastReachableCheck: { reachable: boolean; checkedAt: number } | null = null
 
   constructor(deps: { fetchFn?: typeof fetch; now?: () => number } = {}) {
@@ -179,6 +199,69 @@ export class OkxPublicClient {
     }
 
     return result
+  }
+
+  async fetchInstrumentSpec(instId: string): Promise<OkxInstrumentSpec | null> {
+    const currentTime = this.now()
+    if (
+      this.instrumentsCache &&
+      currentTime - this.instrumentsCache.fetchedAt < INSTRUMENTS_CACHE_TTL_MS
+    ) {
+      return this.instrumentsCache.specs.get(instId) ?? null
+    }
+
+    const res = await this.fetchWithTimeout(
+      `${OKX_BASE_URL}/api/v5/public/instruments?instType=SWAP`,
+      10_000,
+    )
+    if (!res.ok) {
+      throw new Error(`OKX instruments HTTP ${res.status}`)
+    }
+    const payload = (await res.json()) as OkxEnvelope<OkxInstrumentRow>
+    if (payload.code !== '0' || !Array.isArray(payload.data)) {
+      throw new Error(`OKX instruments error: ${payload.msg || payload.code}`)
+    }
+
+    const specs = new Map<string, OkxInstrumentSpec>()
+    for (const row of payload.data) {
+      const ctVal = Number.parseFloat(row.ctVal)
+      const lotSz = Number.parseFloat(row.lotSz)
+      const minSz = Number.parseFloat(row.minSz)
+      const tickSz = Number.parseFloat(row.tickSz)
+      if (
+        Number.isFinite(ctVal) &&
+        ctVal > 0 &&
+        Number.isFinite(lotSz) &&
+        lotSz > 0 &&
+        Number.isFinite(minSz) &&
+        minSz > 0
+      ) {
+        specs.set(row.instId, {
+          instId: row.instId,
+          ctVal,
+          lotSz,
+          lotSzStr: row.lotSz,
+          minSz,
+          tickSz: Number.isFinite(tickSz) && tickSz > 0 ? tickSz : 0.01,
+          tickSzStr: row.tickSz || '0.01',
+        })
+      }
+    }
+
+    this.instrumentsCache = { specs, fetchedAt: currentTime }
+    return specs.get(instId) ?? null
+  }
+
+  async fetchSymbolPrice(symbol: string): Promise<number | null> {
+    const upper = symbol.toUpperCase()
+    const currentTime = this.now()
+    if (this.marketCache && currentTime - this.marketCache.fetchedAt < MARKET_CACHE_TTL_MS) {
+      const cached = this.marketCache.quotesBySymbol.get(upper)
+      if (cached) return cached.price
+    }
+
+    const snapshot = await this.fetchMarketSnapshot([upper])
+    return snapshot.quotesBySymbol.get(upper)?.price ?? null
   }
 
   private async fetchWithTimeout(url: string, timeoutMs: number): Promise<Response> {

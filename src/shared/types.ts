@@ -94,3 +94,101 @@ export interface TraderPreferences {
   language: LanguageCode
   defaultNotionalUsd: number
 }
+
+export interface DemoAccountSummary {
+  totalEquityUsd: number
+  availableUsd: number
+  unrealizedPnlUsd: number
+  marginRatio: number | null
+}
+
+export interface DemoPosition {
+  instId: string
+  symbol: string
+  side: 'long' | 'short'
+  posSide: 'long' | 'short' | 'net'
+  contracts: number
+  notionalUsd: number
+  entryPrice: number
+  markPrice: number
+  unrealizedPnlUsd: number
+  unrealizedPnlPct: number
+  liquidationPrice: number | null
+  leverage: number
+  marginUsd: number
+  mgnMode: 'isolated' | 'cross'
+  updatedAt: string
+}
+
+export interface SessionResponse {
+  configured: boolean
+  reason?: string
+  updatedAt: string
+  account: DemoAccountSummary | null
+  positions: DemoPosition[]
+  error?: string
+}
+
+export interface OrderHistoryItem {
+  ordId: string
+  instId: string
+  symbol: string
+  side: 'buy' | 'sell'
+  posSide: string
+  ordType: string
+  fillPrice: number | null
+  sizeContracts: number
+  pnlUsd: number | null
+  state: string
+  reduceOnly: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface HistoryResponse {
+  configured: boolean
+  reason?: string
+  updatedAt: string
+  orders: OrderHistoryItem[]
+  error?: string
+}
+
+export type TradeActionKind = 'open_order' | 'close_position' | 'add_margin'
+
+export interface TradeProposal {
+  action: TradeActionKind
+  symbol: string
+  side?: 'long' | 'short'
+  notionalUsd?: number
+  stopLossPct?: number
+  closePct?: 50 | 100
+  amountUsd?: number
+  estimatedPrice?: number
+  summaryLine: string
+  detailLine: string
+}
+
+export interface TradeExecuteRequest {
+  confirmed: boolean
+  action: TradeActionKind
+  symbol: string
+  side?: 'long' | 'short'
+  notionalUsd?: number
+  stopLossPct?: number
+  closePct?: 50 | 100
+  amountUsd?: number
+}
+
+export interface TradeExecuteResponse {
+  ok: boolean
+  configured: boolean
+  action: string
+  symbol: string
+  instId?: string
+  ordId?: string
+  executedContracts?: string
+  estimatedPrice?: number
+  message: string
+  error?: string
+  session?: SessionResponse
+}

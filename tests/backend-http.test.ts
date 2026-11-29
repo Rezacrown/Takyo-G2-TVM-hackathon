@@ -313,6 +313,401 @@ describe('Backend HTTP Seam', () => {
     const body = await res.json()
     expect(body.error).toBe('LIVE_MARKET_UNAVAILABLE')
   })
+
+  it('returns honest non-mock unconfigured status on /api/session, /api/history, and /api/trade/execute when OKX_DEMO_* keys are unset, while still enforcing confirmed:true and maxOrderUsd gates', async () => {
+    const app = createApp({
+      config: makeConfig({ maxOrderUsd: 1000 }),
+      fetchFn: async () => new Response('should not hit external network', { status: 500 }),
+      now: () => new Date('2026-11-28T10:00:00.000Z').getTime(),
+    })
+
+    const sessionRes = await app.fetch(new Request('http://localhost/api/session'))
+    expect(sessionRes.status).toBe(200)
+    const session = await sessionRes.json()
+    expect(session.configured).toBe(false)
+    expect(session.positions).toEqual([])
+    expect(session.account).toBeNull()
+    expect(session.reason).toContain('OKX_DEMO_')
+
+    const historyRes = await app.fetch(new Request('http://localhost/api/history'))
+    expect(historyRes.status).toBe(200)
+    const history = await historyRes.json()
+    expect(history.configured).toBe(false)
+    expect(history.orders).toEqual([])
+    expect(history.reason).toContain('OKX_DEMO_')
+
+    // Unconfirmed write MUST be rejected with 400
+    const unconfirmed = await app.fetch(
+      new Request('http://localhost/api/trade/execute', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          confirmed: false,
+          action: 'open_order',
+          symbol: 'SOL',
+          side: 'long',
+          notionalUsd: 250,
+        }),
+      }),
+    )
+    expect(unconfirmed.status).toBe(400)
+    expect((await unconfirmed.json()).error).toBe('CONFIRMATION_REQUIRED')
+
+    // Exceeding TAKYO_MAX_ORDER_USD MUST be rejected with 400
+    const overCap = await app.fetch(
+      new Request('http://localhost/api/trade/execute', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          confirmed: true,
+          action: 'open_order',
+          symbol: 'SOL',
+          side: 'long',
+          notionalUsd: 1500,
+        }),
+      }),
+    )
+    expect(overCap.status).toBe(400)
+    expect((await overCap.json()).error).toBe('MAX_ORDER_EXCEEDED')
+
+    // Withdrawals / unknown actions MUST be rejected with 400
+    const badAction = await app.fetch(
+      new Request('http://localhost/api/trade/execute', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          confirmed: true,
+          action: 'withdraw',
+          symbol: 'SOL',
+          amountUsd: 100,
+        }),
+      }),
+    )
+    expect(badAction.status).toBe(400)
+
+    // Confirmed & valid write with unset keys returns honest 503 (never synthetic fill)
+    const missingKeys = await app.fetch(
+      new Request('http://localhost/api/trade/execute', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          confirmed: true,
+          action: 'open_order',
+          symbol: 'SOL',
+          side: 'long',
+          notionalUsd: 250,
+        }),
+      }),
+    )
+    expect(missingKeys.status).toBe(503)
+    const missingBody = await missingKeys.json()
+    expect(missingBody.ok).toBe(false)
+    expect(missingBody.configured).toBe(false)
+    expect(missingBody.ordId).toBeUndefined()
+  })
+
+  it('signs every OKX V5 Demo request with x-simulated-trading:1, converts USD notional via live ctVal/lotSz, and executes open, close 50%, close 100%, and add margin', async () => {
+    const privateRequests: Array<{ url: string; method: string; headers: Headers; body?: Record<string, unknown> }> = []
+
+    const fetchMock: typeof fetch = async (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
+      const method = (init?.method ?? 'GET').toUpperCase()
+      const headers = new Headers(init?.headers)
+
+      if (url.includes('/api/v5/public/instruments')) {
+        return new Response(
+          JSON.stringify({
+            code: '0',
+            msg: '',
+            data: [
+              {
+                instId: 'SOL-USDT-SWAP',
+                ctVal: '1',
+                lotSz: '0.01',
+                minSz: '0.01',
+                tickSz: '0.01',
+              },
+            ],
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        )
+      }
+
+      if (url.includes('/api/v5/market/tickers')) {
+        return new Response(
+          JSON.stringify({
+            code: '0',
+            msg: '',
+            data: [
+              {
+                instId: 'SOL-USDT-SWAP',
+                last: '100.00',
+                open24h: '95.00',
+                volCcy24h: '50000',
+                ts: '1764300000000',
+              },
+            ],
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        )
+      }
+
+      if (url.includes('/api/v5/public/funding-rate')) {
+        return new Response(
+          JSON.stringify({ code: '0', msg: '', data: [{ instId: 'SOL-USDT-SWAP', fundingRate: '0.0001' }] }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        )
+      }
+
+      // Every private OKX V5 request MUST include x-simulated-trading: 1 and HMAC headers
+      if (url.includes('/api/v5/account/') || url.includes('/api/v5/trade/')) {
+        expect(headers.get('x-simulated-trading')).toBe('1')
+        expect(headers.get('ok-access-key')).toBe('demo-key-123')
+        expect(headers.get('ok-access-passphrase')).toBe('demo-pass')
+        expect(headers.get('ok-access-timestamp')).toBe('2026-11-28T10:00:00.000Z')
+        expect(headers.get('ok-access-sign')?.length).toBeGreaterThan(20)
+
+        const parsedBody = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : undefined
+        privateRequests.push({ url, method, headers, body: parsedBody })
+
+        if (url.includes('/api/v5/account/balance')) {
+          return new Response(
+            JSON.stringify({
+              code: '0',
+              msg: '',
+              data: [
+                {
+                  totalEq: '10250.45',
+                  uTime: '1764300000000',
+                  details: [{ ccy: 'USDT', availBal: '8400.10', upl: '145.35' }],
+                },
+              ],
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          )
+        }
+
+        if (url.includes('/api/v5/account/positions')) {
+          return new Response(
+            JSON.stringify({
+              code: '0',
+              msg: '',
+              data: [
+                {
+                  instId: 'SOL-USDT-SWAP',
+                  mgnMode: 'isolated',
+                  posSide: 'net',
+                  pos: '4.00',
+                  avgPx: '96.50',
+                  markPx: '100.00',
+                  upl: '14.00',
+                  uplRatio: '0.145',
+                  liqPx: '72.10',
+                  lever: '5',
+                  margin: '80.00',
+                  notionalUsd: '400.00',
+                  uTime: '1764300000000',
+                },
+              ],
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          )
+        }
+
+        if (url.includes('/api/v5/trade/orders-history')) {
+          return new Response(
+            JSON.stringify({
+              code: '0',
+              msg: '',
+              data: [
+                {
+                  ordId: '99887766',
+                  instId: 'SOL-USDT-SWAP',
+                  side: 'buy',
+                  posSide: 'net',
+                  ordType: 'market',
+                  avgPx: '96.50',
+                  accFillSz: '4.00',
+                  sz: '4.00',
+                  pnl: '0',
+                  state: 'filled',
+                  reduceOnly: 'false',
+                  cTime: '1764299000000',
+                  uTime: '1764299001000',
+                },
+              ],
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          )
+        }
+
+        if (url.includes('/api/v5/trade/order')) {
+          return new Response(
+            JSON.stringify({
+              code: '0',
+              msg: '',
+              data: [{ ordId: '55443322', sCode: '0', sMsg: '' }],
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          )
+        }
+
+        if (url.includes('/api/v5/trade/close-position')) {
+          return new Response(
+            JSON.stringify({
+              code: '0',
+              msg: '',
+              data: [{ instId: 'SOL-USDT-SWAP', posSide: 'net' }],
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          )
+        }
+
+        if (url.includes('/api/v5/account/position/margin-balance')) {
+          return new Response(
+            JSON.stringify({
+              code: '0',
+              msg: '',
+              data: [{ instId: 'SOL-USDT-SWAP', amt: '500', type: 'add' }],
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          )
+        }
+      }
+
+      return new Response('not found', { status: 404 })
+    }
+
+    const app = createApp({
+      config: makeConfig({
+        okxDemoApiKey: 'demo-key-123',
+        okxDemoSecretKey: 'demo-secret-xyz',
+        okxDemoPassphrase: 'demo-pass',
+        maxOrderUsd: 1000,
+      }),
+      fetchFn: fetchMock,
+      now: () => new Date('2026-11-28T10:00:00.000Z').getTime(),
+    })
+
+    // 1. Live Session
+    const sessionRes = await app.fetch(new Request('http://localhost/api/session'))
+    expect(sessionRes.status).toBe(200)
+    const session = await sessionRes.json()
+    expect(session.configured).toBe(true)
+    expect(session.account.totalEquityUsd).toBeCloseTo(10250.45, 2)
+    expect(session.positions).toHaveLength(1)
+    expect(session.positions[0].symbol).toBe('SOL')
+    expect(session.positions[0].side).toBe('long')
+
+    // 2. Live Order History
+    const historyRes = await app.fetch(new Request('http://localhost/api/history'))
+    expect(historyRes.status).toBe(200)
+    const history = await historyRes.json()
+    expect(history.configured).toBe(true)
+    expect(history.orders).toHaveLength(1)
+    expect(history.orders[0].ordId).toBe('99887766')
+
+    // 3. Confirmed Open Order ($250 at $100/SOL with ctVal=1, lotSz=0.01 -> sz="2.50", isolated, SL 3% -> $97.00)
+    const openRes = await app.fetch(
+      new Request('http://localhost/api/trade/execute', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          confirmed: true,
+          action: 'open_order',
+          symbol: 'SOL',
+          side: 'long',
+          notionalUsd: 250,
+          stopLossPct: 3,
+        }),
+      }),
+    )
+    expect(openRes.status).toBe(200)
+    const openJson = await openRes.json()
+    expect(openJson.ok).toBe(true)
+    expect(openJson.ordId).toBe('55443322')
+    expect(openJson.executedContracts).toBe('2.50')
+
+    const openCall = privateRequests.find(
+      req => req.method === 'POST' && req.url.endsWith('/api/v5/trade/order'),
+    )
+    expect(openCall?.body?.tdMode).toBe('isolated')
+    expect(openCall?.body?.ordType).toBe('market')
+    expect(openCall?.body?.side).toBe('buy')
+    expect(openCall?.body?.sz).toBe('2.50')
+    expect(Array.isArray(openCall?.body?.attachAlgoOrds)).toBe(true)
+
+    // 4. Close 50% (4.00 contracts -> reduceOnly sell sz="2.00")
+    const close50Res = await app.fetch(
+      new Request('http://localhost/api/trade/execute', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          confirmed: true,
+          action: 'close_position',
+          symbol: 'SOL',
+          closePct: 50,
+        }),
+      }),
+    )
+    expect(close50Res.status).toBe(200)
+    const close50Json = await close50Res.json()
+    expect(close50Json.ok).toBe(true)
+    expect(close50Json.executedContracts).toBe('2.00')
+
+    // 5. Close 100% (/api/v5/trade/close-position)
+    const close100Res = await app.fetch(
+      new Request('http://localhost/api/trade/execute', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          confirmed: true,
+          action: 'close_position',
+          symbol: 'SOL',
+          closePct: 100,
+        }),
+      }),
+    )
+    expect(close100Res.status).toBe(200)
+    expect((await close100Res.json()).ok).toBe(true)
+    expect(privateRequests.some(req => req.url.includes('/api/v5/trade/close-position'))).toBe(true)
+
+    // 6. Add $500 Margin (/api/v5/account/position/margin-balance)
+    const addMarginRes = await app.fetch(
+      new Request('http://localhost/api/trade/execute', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          confirmed: true,
+          action: 'add_margin',
+          symbol: 'SOL',
+          amountUsd: 500,
+        }),
+      }),
+    )
+    expect(addMarginRes.status).toBe(200)
+    expect((await addMarginRes.json()).ok).toBe(true)
+    const marginCall = privateRequests.find(req => req.url.includes('/api/v5/account/position/margin-balance'))
+    expect(marginCall?.body?.type).toBe('add')
+    expect(marginCall?.body?.amt).toBe('500')
+
+    // 7. Below minSz ($0.50 at $100/SOL with minSz=0.01 -> min $1.00) must reject 400 (never silently upsize)
+    const tinyOrderRes = await app.fetch(
+      new Request('http://localhost/api/trade/execute', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          confirmed: true,
+          action: 'open_order',
+          symbol: 'SOL',
+          side: 'long',
+          notionalUsd: 0.5,
+        }),
+      }),
+    )
+    expect(tinyOrderRes.status).toBe(400)
+    expect((await tinyOrderRes.json()).error).toBe('CONTRACT_SIZING_ERROR')
+  })
 })
 
 

@@ -1,6 +1,16 @@
-import { AlertCircle, ChevronRight, Newspaper, RefreshCw, TrendingDown, TrendingUp } from 'lucide-react'
+import {
+  AlertCircle,
+  CandlestickChart,
+  ChevronRight,
+  Compass,
+  Newspaper,
+  RefreshCw,
+  TrendingDown,
+  TrendingUp,
+} from 'lucide-react'
 import type { G2ConnectionStatus } from '../g2/bridge-controller.ts'
 import type { HudGesture } from '../g2/events.ts'
+import type { ConfirmStatus, HudScreen } from '../g2/state-machine.ts'
 import { formatRelativeTime, formatSignedPercent } from '../lib/format.ts'
 import { cn } from '../lib/utils.ts'
 import { MAX_PINNED_NARRATIVES } from '../shared/catalog.ts'
@@ -8,6 +18,7 @@ import type {
   NarrativeId,
   NarrativeSnapshot,
   RadarResponse,
+  SessionResponse,
   TraderPreferences,
 } from '../shared/types.ts'
 import { G2LensMirror } from './G2LensMirror.tsx'
@@ -17,11 +28,14 @@ import { Card } from './ui/card.tsx'
 
 export interface HomeTabProps {
   radar: RadarResponse | null
+  session: SessionResponse | null
   loading: boolean
   error: string | null
   preferences: TraderPreferences
   activeNarrative: NarrativeSnapshot | null
   activePinnedIndex: number
+  screen: HudScreen
+  confirmStatus: ConfirmStatus
   lastGesture: string
   hudText: string
   connectionStatus: G2ConnectionStatus
@@ -29,16 +43,20 @@ export interface HomeTabProps {
   onSimulateGesture: (gesture: HudGesture) => void
   onFocusOnG2: (narrativeId: NarrativeId) => void
   onOpenMarket: () => void
+  onOpenTrade: () => void
   onRefresh: () => void
 }
 
 export function HomeTab({
   radar,
+  session,
   loading,
   error,
   preferences,
   activeNarrative,
   activePinnedIndex,
+  screen,
+  confirmStatus,
   lastGesture,
   hudText,
   connectionStatus,
@@ -46,6 +64,7 @@ export function HomeTab({
   onSimulateGesture,
   onFocusOnG2,
   onOpenMarket,
+  onOpenTrade,
   onRefresh,
 }: HomeTabProps) {
   const pinnedNarratives: NarrativeSnapshot[] = radar
@@ -54,12 +73,18 @@ export function HomeTab({
         .filter((item): item is NarrativeSnapshot => Boolean(item))
     : []
 
+  const demoConfigured = Boolean(session?.configured && session.account)
+  const equityUsd = session?.account?.totalEquityUsd ?? 0
+  const uplUsd = session?.account?.unrealizedPnlUsd ?? 0
+
   return (
     <div className="space-y-4">
-      {/* Hero Summary Card modeled after docs/design/webview-reference.png */}
+      {/* Hero Balance / Narrative Card modeled after docs/design/webview-reference.png */}
       <Card className="p-4">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-medium text-neutral-500">Active G2 Narrative</span>
+          <span className="text-xs font-medium text-neutral-500">
+            {demoConfigured ? 'OKX Demo Equity' : 'OKX V5 Demo Balance'}
+          </span>
           <span className="inline-flex items-center gap-1 rounded-full border border-neutral-200 bg-neutral-50 px-2.5 py-0.5 text-[11px] font-medium text-neutral-700">
             <span>{preferences.language.toUpperCase()}</span>
             <span>·</span>
@@ -67,36 +92,90 @@ export function HomeTab({
           </span>
         </div>
 
-        <div className="mt-1.5 flex items-baseline justify-between gap-3">
-          <div className="text-3xl font-bold tracking-tight text-neutral-950 tabular-nums">
-            {activeNarrative ? `${activeNarrative.sentimentScore}/100` : '--/100'}
-          </div>
-          <div className="text-right">
-            <div className="text-sm font-semibold text-neutral-900">
-              {activeNarrative?.name ?? 'Loading Radar...'}
-            </div>
-            {activeNarrative && (
+        {demoConfigured ? (
+          <div className="mt-1.5 flex items-baseline justify-between gap-3">
+            <div>
+              <div className="text-3xl font-bold tracking-tight text-neutral-950 tabular-nums">
+                ${equityUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </div>
               <div
                 className={cn(
-                  'inline-flex items-center gap-1 text-xs font-semibold tabular-nums',
-                  activeNarrative.avgChange24hPct >= 0 ? 'text-emerald-600' : 'text-red-600',
+                  'mt-0.5 inline-flex items-center gap-1 text-xs font-semibold tabular-nums',
+                  uplUsd >= 0 ? 'text-emerald-600' : 'text-red-600',
                 )}
               >
-                {activeNarrative.avgChange24hPct >= 0 ? (
-                  <TrendingUp className="h-3 w-3" />
-                ) : (
-                  <TrendingDown className="h-3 w-3" />
-                )}
-                <span>{formatSignedPercent(activeNarrative.avgChange24hPct)} (24h)</span>
+                {uplUsd >= 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
+                <span>
+                  {uplUsd >= 0 ? '+' : '-'}${Math.abs(uplUsd).toFixed(2)} uPnL ({session?.positions.length ?? 0} open)
+                </span>
               </div>
-            )}
+            </div>
+            <div className="text-right">
+              <div className="text-[11px] text-neutral-500">On G2</div>
+              <div className="text-sm font-semibold text-neutral-900">
+                {activeNarrative?.name ?? '--'}
+              </div>
+            </div>
           </div>
+        ) : (
+          <div className="mt-1.5 flex items-baseline justify-between gap-3">
+            <div>
+              <div className="text-2xl font-bold tracking-tight text-neutral-950 tabular-nums">
+                {activeNarrative ? `${activeNarrative.sentimentScore}/100` : '--/100'}
+              </div>
+              <div className="mt-1">
+                {session?.configured && session.error ? (
+                  <Badge variant="bear" className="text-[10px]">
+                    OKX Demo API error
+                  </Badge>
+                ) : (
+                  <Badge variant="secondary" className="text-[10px]">
+                    Demo keys not configured
+                  </Badge>
+                )}
+              </div>
+            </div>
+            <div className="text-right">
+              <div className="text-sm font-semibold text-neutral-900">
+                {activeNarrative?.name ?? 'Loading Radar...'}
+              </div>
+              {activeNarrative && (
+                <div
+                  className={cn(
+                    'inline-flex items-center gap-1 text-xs font-semibold tabular-nums',
+                    activeNarrative.avgChange24hPct >= 0 ? 'text-emerald-600' : 'text-red-600',
+                  )}
+                >
+                  {activeNarrative.avgChange24hPct >= 0 ? (
+                    <TrendingUp className="h-3 w-3" />
+                  ) : (
+                    <TrendingDown className="h-3 w-3" />
+                  )}
+                  <span>{formatSignedPercent(activeNarrative.avgChange24hPct)} (24h)</span>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Crisp Action Pill Row modeled after webview-reference.png */}
+        <div className="mt-3.5 grid grid-cols-2 gap-2">
+          <Button variant="secondary" size="sm" onClick={onOpenTrade} className="h-9 rounded-full">
+            <CandlestickChart className="h-3.5 w-3.5" />
+            <span>Trading Session</span>
+          </Button>
+          <Button variant="secondary" size="sm" onClick={onOpenMarket} className="h-9 rounded-full">
+            <Compass className="h-3.5 w-3.5" />
+            <span>Curate Market</span>
+          </Button>
         </div>
       </Card>
 
       {/* Signature Jet-Black Live G2 Lens Mirror */}
       <G2LensMirror
         hudText={hudText}
+        screen={screen}
+        confirmStatus={confirmStatus}
         connectionStatus={connectionStatus}
         connectionDetail={connectionDetail}
         lastGesture={lastGesture}
@@ -106,7 +185,6 @@ export function HomeTab({
         onSimulateGesture={onSimulateGesture}
       />
 
-      {/* Honest Error Banner if Live OKX Feed Fails */}
       {error && (
         <Card className="border-red-200 bg-red-50/70 p-4">
           <div className="flex items-start gap-2.5 text-xs text-red-800">
@@ -119,7 +197,7 @@ export function HomeTab({
         </Card>
       )}
 
-      {/* Pinned Narratives Glance Feed (styled after Activity list in webview-reference.png) */}
+      {/* Pinned Narratives Glance Feed */}
       <section className="space-y-2.5">
         <div className="flex items-center justify-between gap-2 pt-1">
           <div>

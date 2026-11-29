@@ -3,19 +3,23 @@ import { describe, expect, it } from 'vitest'
 import { classifyEvenHubEvent } from '../src/g2/events.ts'
 import { G2_MAX_CONTENT_WIDTH_PX, renderRadarHud } from '../src/g2/renderer.ts'
 import {
+  applyTradeReceipt,
   createInitialHudState,
+  openConfirmGate,
   reduceHudEvent,
   selectActiveNarrative,
   updateHudPreferences,
   updateHudRadar,
+  updateHudSession,
 } from '../src/g2/state-machine.ts'
 import {
   createDefaultPreferences,
   NARRATIVE_CATALOG,
+  sanitizePreferences,
   toggleNarrativeToken,
   togglePinnedNarrative,
 } from '../src/shared/catalog.ts'
-import type { NarrativeSnapshot, RadarResponse } from '../src/shared/types.ts'
+import type { NarrativeSnapshot, RadarResponse, SessionResponse } from '../src/shared/types.ts'
 
 function makeSampleRadar(): RadarResponse {
   const narratives: NarrativeSnapshot[] = NARRATIVE_CATALOG.map((def, idx) => ({
@@ -59,15 +63,44 @@ function makeSampleRadar(): RadarResponse {
   }
 }
 
+function makeSampleSession(): SessionResponse {
+  return {
+    configured: true,
+    updatedAt: '2026-11-28T10:00:00.000Z',
+    account: {
+      totalEquityUsd: 10_250.45,
+      availableUsd: 8_400.1,
+      unrealizedPnlUsd: 145.35,
+      marginRatio: 12.5,
+    },
+    positions: [
+      {
+        instId: 'SOL-USDT-SWAP',
+        symbol: 'SOL',
+        side: 'long',
+        posSide: 'net',
+        contracts: 4,
+        notionalUsd: 400,
+        entryPrice: 96.5,
+        markPrice: 100,
+        unrealizedPnlUsd: 14,
+        unrealizedPnlPct: 14.5,
+        liquidationPrice: 72.1,
+        leverage: 5,
+        marginUsd: 80,
+        mgnMode: 'isolated',
+        updatedAt: '2026-11-28T10:00:00.000Z',
+      },
+    ],
+  }
+}
+
 describe('G2 HUD State Machine & Renderer Seam', () => {
   it('resolves protobuf zero-omitted CLICK_EVENT inside non-null envelopes and checks DOUBLE_CLICK_EVENT first', () => {
-    // Protobuf omits eventType=0 (CLICK_EVENT), arriving as undefined inside a non-null envelope
     expect(classifyEvenHubEvent({ sysEvent: {} })).toBe('tap')
     expect(classifyEvenHubEvent({ textEvent: { eventType: undefined } })).toBe('tap')
-    // Absent envelopes must NOT trigger a click
     expect(classifyEvenHubEvent({})).toBe('ignore')
 
-    // DOUBLE_CLICK_EVENT (3) takes precedence over CLICK_EVENT (0 / undefined)
     expect(
       classifyEvenHubEvent({
         sysEvent: { eventType: 3 },
@@ -75,7 +108,6 @@ describe('G2 HUD State Machine & Renderer Seam', () => {
       }),
     ).toBe('double-tap')
 
-    // FOREGROUND_EXIT_EVENT (5) must NOT trigger teardown; SYSTEM_EXIT (7) & ABNORMAL_EXIT (6) must
     expect(classifyEvenHubEvent({ sysEvent: { eventType: 5 } })).toBe('ignore')
     expect(classifyEvenHubEvent({ sysEvent: { eventType: 7 } })).toBe('teardown')
     expect(classifyEvenHubEvent({ sysEvent: { eventType: 6 } })).toBe('teardown')
@@ -86,42 +118,125 @@ describe('G2 HUD State Machine & Renderer Seam', () => {
     let state = createInitialHudState(prefs)
     state = updateHudRadar(state, makeSampleRadar())
 
-    // Default pinned narratives: ai-agents, ton-l1, depin, defi, memes (5 of 8)
     expect(selectActiveNarrative(state)?.id).toBe('ai-agents')
 
-    // Swipe down advances to ton-l1
     let step = reduceHudEvent(state, 'swipe-down')
     state = step.state
     expect(step.effect).toBe('render')
     expect(selectActiveNarrative(state)?.id).toBe('ton-l1')
 
-    // Swipe up returns to ai-agents, swipe up again wraps to memes (last pinned)
     state = reduceHudEvent(state, 'swipe-up').state
     expect(selectActiveNarrative(state)?.id).toBe('ai-agents')
     state = reduceHudEvent(state, 'swipe-up').state
     expect(selectActiveNarrative(state)?.id).toBe('memes')
-
-    // 1x Tap cycles lead token within active Narrative
-    expect(state.activeTokenIndex).toBe(0)
-    const tapStep = reduceHudEvent(state, 'tap')
-    state = tapStep.state
-    expect(tapStep.effect).toBe('render')
-    expect(state.activeTokenIndex).toBe(1)
 
     // 2x Tap on root Narrative Radar screen emits shutdown effect (shutDownPageContainer(1))
     const exitStep = reduceHudEvent(state, 'double-tap')
     expect(exitStep.effect).toBe('shutdown')
   })
 
-  it('enforces 1-5 Pinned Narratives limit and reflects token visibility changes (including 4th token panning) immediately on G2 HUD', () => {
+  it('routes 1-Tap Quick Actions and Trading Session risk actions strictly through Confirm Gate before executing', () => {
+    let state = createInitialHudState(createDefaultPreferences())
+    state = updateHudRadar(state, makeSampleRadar())
+    state = updateHudSession(state, makeSampleSession())
+
+    // 1x Tap on Root Narrative Radar opens Quick Actions for lead token (TAO)
+    let step = reduceHudEvent(state, 'tap')
+    state = step.state
+    expect(state.screen).toBe('quick-actions')
+    expect(renderRadarHud(state)).toContain('QUICK ACTIONS')
+    expect(renderRadarHud(state)).toContain('LONG $250')
+
+    // 1x Tap on LONG $250 opens Confirm Gate (NEVER executes immediately)
+    step = reduceHudEvent(state, 'tap')
+    state = step.state
+    expect(step.effect).toBe('render')
+    expect(state.screen).toBe('confirm-gate')
+    const confirmText = renderRadarHud(state)
+    expect(confirmText).toContain('DEMO ONLY')
+    expect(confirmText).toContain('TAO')
+    expect(confirmText).toContain('CONFIRM')
+
+    // 2x Tap on Confirm Gate cancels safely back to narrative-radar without executing
+    step = reduceHudEvent(state, 'double-tap')
+    state = step.state
+    expect(step.effect).toBe('render')
+    expect(state.screen).toBe('narrative-radar')
+
+    // Re-open Quick Actions -> select SHORT $250 -> Confirm Gate -> 1x Tap emits execute-trade with confirmed: true
+    state = reduceHudEvent(state, 'tap').state // quick-actions
+    state = reduceHudEvent(state, 'swipe-down').state // SHORT $250
+    state = reduceHudEvent(state, 'tap').state // confirm-gate
+    const execStep = reduceHudEvent(state, 'tap')
+    state = execStep.state
+    expect(execStep.effect).toBe('execute-trade')
+    expect(execStep.executeRequest).toEqual({
+      confirmed: true,
+      action: 'open_order',
+      symbol: 'TAO',
+      side: 'short',
+      notionalUsd: 250,
+      stopLossPct: 3,
+    })
+
+    // Applying receipt displays FILLED #<ordId>
+    state = applyTradeReceipt(state, {
+      ok: true,
+      configured: true,
+      action: 'open_order',
+      symbol: 'TAO',
+      ordId: '55443322',
+      message: 'FILLED #55443322 · SHORT TAO ($250)',
+    })
+    expect(renderRadarHud(state)).toContain('55443322')
+
+    // Tap Done returns to Trading Session where position risk actions also pass through Confirm Gate
+    state = reduceHudEvent(state, 'tap').state
+    expect(state.screen).toBe('trading-session')
+    expect(renderRadarHud(state)).toContain('SOL')
+
+    // 1x Tap opens position risk menu (CLOSE 50%, CLOSE ALL, ADD $500 MARGIN)
+    state = reduceHudEvent(state, 'tap').state
+    expect(renderRadarHud(state)).toContain('CLOSE 50%')
+    // Swipe Down twice -> ADD $500 MARGIN -> 1x Tap routes to Confirm Gate
+    state = reduceHudEvent(state, 'swipe-down').state // CLOSE ALL
+    state = reduceHudEvent(state, 'swipe-down').state // ADD $500 MARGIN
+    state = reduceHudEvent(state, 'tap').state // confirm-gate
+    expect(state.screen).toBe('confirm-gate')
+    const marginExec = reduceHudEvent(state, 'tap')
+    expect(marginExec.effect).toBe('execute-trade')
+    expect(marginExec.executeRequest).toEqual({
+      confirmed: true,
+      action: 'add_margin',
+      symbol: 'SOL',
+      amountUsd: 500,
+    })
+
+    // 2x Tap from Trading Session returns to Root Narrative Radar
+    state = openConfirmGate(
+      state,
+      {
+        action: 'close_position',
+        symbol: 'SOL',
+        closePct: 50,
+        summaryLine: 'CLOSE 50% SOL',
+        detailLine: 'REDUCE-ONLY MARKET',
+      },
+      'trading-session',
+    )
+    state = reduceHudEvent(state, 'double-tap').state // back to trading-session
+    expect(state.screen).toBe('trading-session')
+    state = reduceHudEvent(state, 'double-tap').state // back to narrative-radar
+    expect(state.screen).toBe('narrative-radar')
+  })
+
+  it('enforces 1-5 Pinned Narratives limit and reflects token visibility changes immediately on G2 HUD', () => {
     let prefs = createDefaultPreferences()
 
-    // Already at 5 pinned -> attempting to pin a 6th fails cleanly
     const sixthAttempt = togglePinnedNarrative(prefs, 'rwa')
     expect(sixthAttempt.changed).toBe(false)
     expect(sixthAttempt.reason).toBe('max-limit')
 
-    // Unpin 4 Narratives down to 1 -> attempting to unpin the last one fails cleanly
     for (const id of ['ton-l1', 'depin', 'defi', 'memes'] as const) {
       const res = togglePinnedNarrative(prefs, id)
       expect(res.changed).toBe(true)
@@ -132,20 +247,13 @@ describe('G2 HUD State Machine & Renderer Seam', () => {
     expect(lastUnpin.changed).toBe(false)
     expect(lastUnpin.reason).toBe('min-limit')
 
-    // Enable 4th token NEAR alongside TAO, VIRTUAL, FET -> 1x Tap pans sliding window to NEAR
+    prefs = toggleNarrativeToken(prefs, 'ai-agents', 'FET').next
     prefs = toggleNarrativeToken(prefs, 'ai-agents', 'NEAR').next
+
     let state = createInitialHudState(prefs)
     state = updateHudRadar(state, makeSampleRadar())
     state = updateHudPreferences(state, prefs)
 
-    state = reduceHudEvent(state, 'tap').state // VIRTUAL
-    state = reduceHudEvent(state, 'tap').state // FET -> window pans to [VIRTUAL, FET, NEAR]
-    state = reduceHudEvent(state, 'tap').state // NEAR
-    expect(renderRadarHud(state)).toContain('>NEAR')
-
-    // Toggle FET off -> only TAO, VIRTUAL, NEAR remain visible
-    prefs = toggleNarrativeToken(prefs, 'ai-agents', 'FET').next
-    state = updateHudPreferences(state, prefs)
     const hudText = renderRadarHud(state)
     expect(hudText).toContain('TAO')
     expect(hudText).toContain('VIRTUAL')
@@ -153,29 +261,7 @@ describe('G2 HUD State Machine & Renderer Seam', () => {
     expect(hudText).not.toContain('FET')
   })
 
-  it('renders a pixel-fitted <= 5 line monochrome HUD with Unicode bar and zero emoji', () => {
-    let state = createInitialHudState(createDefaultPreferences())
-    state = updateHudRadar(state, makeSampleRadar())
-
-    const hudText = renderRadarHud(state)
-    const lines = hudText.split('\n')
-
-    expect(lines.length).toBeLessThanOrEqual(5)
-    expect(lines.length).toBe(5)
-    // Unicode sentiment bar characters (LVGL-verified █ and ▒)
-    expect(hudText).toMatch(/[█▒░]{5,}/)
-    // Zero emoji codepoints
-    expect(hudText).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u)
-
-    // Verify LVGL pixel wrapping via @evenrealities/pretext stays within 5 lines at 560px
-    const measured = measureTextWrap(hudText, G2_MAX_CONTENT_WIDTH_PX)
-    expect(measured.lineCount).toBeLessThanOrEqual(5)
-    expect(measured.height).toBeLessThanOrEqual(272)
-  })
-
-  it('persists custom USD quick-order notional within safe bounds and renders it on the G2 HUD', async () => {
-    const { sanitizePreferences } = await import('../src/shared/catalog.ts')
-
+  it('renders every G2 screen within <= 5 pixel-fitted lines with zero emoji and honors custom USD notional', () => {
     const customPrefs = sanitizePreferences({ defaultNotionalUsd: 375 })
     expect(customPrefs.defaultNotionalUsd).toBe(375)
     expect(sanitizePreferences({ defaultNotionalUsd: 4 }).defaultNotionalUsd).toBe(10)
@@ -183,6 +269,33 @@ describe('G2 HUD State Machine & Renderer Seam', () => {
 
     let state = createInitialHudState(customPrefs)
     state = updateHudRadar(state, makeSampleRadar())
-    expect(renderRadarHud(state)).toContain('$375 OKX')
+    state = updateHudSession(state, makeSampleSession())
+
+    const screensToVerify: string[] = [renderRadarHud(state)] // narrative-radar
+    expect(screensToVerify[0]).toContain('$375 OKX')
+    expect(screensToVerify[0]).toMatch(/[█▒░]{5,}/)
+
+    state = reduceHudEvent(state, 'tap').state // quick-actions
+    screensToVerify.push(renderRadarHud(state))
+
+    state = reduceHudEvent(state, 'tap').state // confirm-gate
+    screensToVerify.push(renderRadarHud(state))
+
+    state = reduceHudEvent(state, 'double-tap').state // back to radar
+    state = reduceHudEvent(state, 'tap').state // quick-actions
+    state = reduceHudEvent(state, 'swipe-down').state // SHORT
+    state = reduceHudEvent(state, 'swipe-down').state // SET ALERT
+    state = reduceHudEvent(state, 'swipe-down').state // TRADING SESSION
+    state = reduceHudEvent(state, 'tap').state // trading-session
+    screensToVerify.push(renderRadarHud(state))
+
+    for (const screenText of screensToVerify) {
+      const lines = screenText.split('\n')
+      expect(lines.length).toBeLessThanOrEqual(5)
+      expect(screenText).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u)
+      const measured = measureTextWrap(screenText, G2_MAX_CONTENT_WIDTH_PX)
+      expect(measured.lineCount).toBeLessThanOrEqual(5)
+      expect(measured.height).toBeLessThanOrEqual(272)
+    }
   })
 })

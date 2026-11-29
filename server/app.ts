@@ -2,8 +2,10 @@ import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { Hono } from 'hono'
-import type { LanguageCode } from '../src/shared/types.ts'
+import type { LanguageCode, TradeExecuteRequest } from '../src/shared/types.ts'
 import { loadServerConfig, type ServerConfig } from './config.ts'
+import { OkxDemoClient } from './okx-demo.ts'
+import { OkxPublicClient } from './okx-public.ts'
 import { RadarService } from './radar-service.ts'
 
 export interface AppDependencies {
@@ -27,8 +29,16 @@ const MIME_TYPES: Record<string, string> = {
 
 export function createApp(deps: AppDependencies = {}): Hono {
   const config = deps.config ?? loadServerConfig()
+  const okxPublic = new OkxPublicClient({ fetchFn: deps.fetchFn, now: deps.now })
   const radarService = new RadarService({
     config,
+    okxPublic,
+    fetchFn: deps.fetchFn,
+    now: deps.now,
+  })
+  const okxDemo = new OkxDemoClient({
+    config,
+    okxPublic,
     fetchFn: deps.fetchFn,
     now: deps.now,
   })
@@ -74,6 +84,65 @@ export function createApp(deps: AppDependencies = {}): Hono {
         503,
       )
     }
+  })
+
+  app.get('/api/session', async c => {
+    try {
+      const session = await okxDemo.getSession()
+      return c.json(session)
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Unable to reach OKX V5 Demo session'
+      return c.json(
+        {
+          configured: true,
+          updatedAt: new Date(deps.now ? deps.now() : Date.now()).toISOString(),
+          account: null,
+          positions: [],
+          error: message,
+        },
+        502,
+      )
+    }
+  })
+
+  app.get('/api/history', async c => {
+    try {
+      const history = await okxDemo.getHistory()
+      return c.json(history)
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Unable to reach OKX V5 Demo order history'
+      return c.json(
+        {
+          configured: true,
+          updatedAt: new Date(deps.now ? deps.now() : Date.now()).toISOString(),
+          orders: [],
+          error: message,
+        },
+        502,
+      )
+    }
+  })
+
+  app.post('/api/trade/execute', async c => {
+    let payload: TradeExecuteRequest
+    try {
+      payload = (await c.req.json()) as TradeExecuteRequest
+    } catch {
+      return c.json(
+        {
+          ok: false,
+          configured: false,
+          action: '',
+          symbol: '',
+          error: 'INVALID_JSON',
+          message: 'Request body must be valid JSON.',
+        },
+        400,
+      )
+    }
+
+    const result = await okxDemo.executeConfirmedTrade(payload)
+    return c.json(result.body, result.status as 200 | 400 | 502 | 503)
   })
 
   // Production static asset serving when built dist/ directory exists.

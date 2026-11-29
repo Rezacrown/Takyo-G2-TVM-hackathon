@@ -1,4 +1,12 @@
-import type { HealthResponse, LanguageCode, RadarResponse } from '../shared/types.ts'
+import type {
+  HealthResponse,
+  HistoryResponse,
+  LanguageCode,
+  RadarResponse,
+  SessionResponse,
+  TradeExecuteRequest,
+  TradeExecuteResponse,
+} from '../shared/types.ts'
 
 export const PRODUCTION_BACKEND_ORIGIN = 'https://takyo.rezacrown.fun'
 
@@ -51,4 +59,65 @@ export async function fetchRadar(lang: LanguageCode, signal?: AbortSignal): Prom
     throw new Error(message)
   }
   return (await res.json()) as RadarResponse
+}
+
+export async function fetchSession(signal?: AbortSignal): Promise<SessionResponse> {
+  const baseUrl = resolveApiBaseUrl()
+  const res = await fetch(`${baseUrl}/api/session`, {
+    headers: { accept: 'application/json' },
+    signal,
+  })
+  const data = (await res.json()) as SessionResponse
+  if (!res.ok && !data.error) {
+    throw new Error(`Session sync failed (HTTP ${res.status})`)
+  }
+  return data
+}
+
+export async function fetchHistory(signal?: AbortSignal): Promise<HistoryResponse> {
+  const baseUrl = resolveApiBaseUrl()
+  const res = await fetch(`${baseUrl}/api/history`, {
+    headers: { accept: 'application/json' },
+    signal,
+  })
+  const data = (await res.json()) as HistoryResponse
+  if (!res.ok && !data.error) {
+    throw new Error(`Order history sync failed (HTTP ${res.status})`)
+  }
+  return data
+}
+
+export async function executeConfirmedTrade(
+  payload: TradeExecuteRequest,
+): Promise<TradeExecuteResponse> {
+  const baseUrl = resolveApiBaseUrl()
+  try {
+    const res = await fetch(`${baseUrl}/api/trade/execute`, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    })
+    try {
+      return (await res.json()) as TradeExecuteResponse
+    } catch {
+      return {
+        ok: false,
+        configured: false,
+        action: payload.action,
+        symbol: payload.symbol,
+        message: `Trade request failed (HTTP ${res.status})`,
+      }
+    }
+  } catch (error) {
+    return {
+      ok: false,
+      configured: true,
+      action: payload.action,
+      symbol: payload.symbol,
+      message: error instanceof Error ? error.message : 'Network error reaching Takyo backend',
+    }
+  }
 }

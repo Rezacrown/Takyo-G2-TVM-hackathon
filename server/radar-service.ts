@@ -24,12 +24,13 @@ export class RadarService {
 
   constructor(deps: {
     config: ServerConfig
+    okxPublic?: OkxPublicClient
     fetchFn?: typeof fetch
     now?: () => number
   }) {
     this.config = deps.config
     this.now = deps.now ?? (() => Date.now())
-    this.okxPublic = new OkxPublicClient({ fetchFn: deps.fetchFn, now: this.now })
+    this.okxPublic = deps.okxPublic ?? new OkxPublicClient({ fetchFn: deps.fetchFn, now: this.now })
     this.rssNews = new RssNewsClient({ fetchFn: deps.fetchFn, now: this.now })
     this.sentiment = new SentimentEngine({
       groqApiKey: deps.config.groqApiKey,

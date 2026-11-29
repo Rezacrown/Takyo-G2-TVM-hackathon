@@ -1,19 +1,31 @@
 import {
   ArrowDown,
   ArrowUp,
+  Check,
   ChevronDown,
   ChevronUp,
   Glasses,
   LogOut,
   MousePointerClick,
+  X,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { G2ConnectionStatus } from '../g2/bridge-controller.ts'
 import type { HudGesture } from '../g2/events.ts'
+import type { ConfirmStatus, HudScreen } from '../g2/state-machine.ts'
 import { cn } from '../lib/utils.ts'
+
+const SCREEN_LABELS: Record<HudScreen, string> = {
+  'narrative-radar': 'Narrative Radar',
+  'quick-actions': 'Quick Actions',
+  'confirm-gate': 'Confirm Gate · Demo Only',
+  'trading-session': 'Trading Session',
+}
 
 export interface G2LensMirrorProps {
   hudText: string
+  screen: HudScreen
+  confirmStatus: ConfirmStatus
   connectionStatus: G2ConnectionStatus
   connectionDetail: string
   lastGesture: string
@@ -27,6 +39,8 @@ export interface G2LensMirrorProps {
 
 export function G2LensMirror({
   hudText,
+  screen,
+  confirmStatus,
   connectionStatus,
   connectionDetail,
   lastGesture,
@@ -38,9 +52,18 @@ export function G2LensMirror({
   onSimulateGesture,
 }: G2LensMirrorProps) {
   const [collapsed, setCollapsed] = useState(collapsible && defaultCollapsed)
+
+  // Auto-expand whenever Confirm Gate opens so the mandatory approval screen is unmistakable.
+  useEffect(() => {
+    if (screen === 'confirm-gate') {
+      setCollapsed(false)
+    }
+  }, [screen])
+
   const lines = hudText.split('\n')
   const headlineLine = lines[0] ?? 'TAKYO RADAR'
   const tokensLine = lines[1] ?? ''
+  const isConfirmPending = screen === 'confirm-gate' && confirmStatus === 'pending'
 
   const statusLabel =
     connectionStatus === 'connected'
@@ -84,9 +107,11 @@ export function G2LensMirror({
   return (
     <section
       aria-label="Live G2 Lens Mirror"
-      className="relative overflow-hidden rounded-[22px] bg-[#0A0A0A] p-4 text-white shadow-[0_12px_32px_rgba(0,0,0,0.16)]"
+      className={cn(
+        'relative overflow-hidden rounded-[22px] bg-[#0A0A0A] p-4 text-white shadow-[0_12px_32px_rgba(0,0,0,0.16)]',
+        screen === 'confirm-gate' && 'ring-2 ring-emerald-500/60',
+      )}
     >
-      {/* Subtle monochrome waveguide glow accent */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute -right-14 -top-14 h-44 w-44 rounded-full bg-emerald-500/10 blur-3xl"
@@ -101,7 +126,9 @@ export function G2LensMirror({
             <div className="text-xs font-semibold tracking-tight text-white">
               Live G2 Lens Mirror
             </div>
-            <div className="text-[11px] text-neutral-400">576 × 288 · Root Narrative Radar</div>
+            <div className="text-[11px] text-neutral-400">
+              576 × 288 · {SCREEN_LABELS[screen]}
+            </div>
           </div>
         </div>
 
@@ -120,7 +147,7 @@ export function G2LensMirror({
             {statusLabel}
           </span>
 
-          {collapsible && (
+          {collapsible && screen !== 'confirm-gate' && (
             <button
               type="button"
               onClick={() => setCollapsed(true)}
@@ -152,38 +179,61 @@ export function G2LensMirror({
 
       {showControls && (
         <div className="relative mt-3 grid grid-cols-2 gap-1.5">
-          <button
-            type="button"
-            onClick={() => onSimulateGesture('swipe-up')}
-            className="flex items-center justify-center gap-1.5 rounded-full border border-white/12 bg-white/8 px-3 py-2 text-xs font-medium text-neutral-100 transition hover:bg-white/15 active:scale-[0.98] cursor-pointer"
-          >
-            <ArrowUp className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
-            <span>Swipe Up</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onSimulateGesture('swipe-down')}
-            className="flex items-center justify-center gap-1.5 rounded-full border border-white/12 bg-white/8 px-3 py-2 text-xs font-medium text-neutral-100 transition hover:bg-white/15 active:scale-[0.98] cursor-pointer"
-          >
-            <ArrowDown className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
-            <span>Swipe Down</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onSimulateGesture('tap')}
-            className="flex items-center justify-center gap-1.5 rounded-full border border-white/12 bg-white/8 px-3 py-2 text-xs font-medium text-neutral-100 transition hover:bg-white/15 active:scale-[0.98] cursor-pointer"
-          >
-            <MousePointerClick className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
-            <span>1x Tap</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onSimulateGesture('double-tap')}
-            className="flex items-center justify-center gap-1.5 rounded-full border border-white/12 bg-white/8 px-3 py-2 text-xs font-medium text-neutral-300 transition hover:bg-white/15 hover:text-white active:scale-[0.98] cursor-pointer"
-          >
-            <LogOut className="h-3.5 w-3.5 shrink-0 text-neutral-400" />
-            <span>2x Tap</span>
-          </button>
+          {isConfirmPending ? (
+            <>
+              <button
+                type="button"
+                onClick={() => onSimulateGesture('tap')}
+                className="flex items-center justify-center gap-1.5 rounded-full bg-emerald-600 px-3 py-2.5 text-xs font-semibold text-white transition hover:bg-emerald-500 active:scale-[0.98] cursor-pointer"
+              >
+                <Check className="h-3.5 w-3.5 shrink-0" />
+                <span>1x Tap · Confirm</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onSimulateGesture('double-tap')}
+                className="flex items-center justify-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-2.5 text-xs font-semibold text-neutral-200 transition hover:bg-white/20 active:scale-[0.98] cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5 shrink-0" />
+                <span>2x Tap · Cancel</span>
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() => onSimulateGesture('swipe-up')}
+                className="flex items-center justify-center gap-1.5 rounded-full border border-white/12 bg-white/8 px-3 py-2 text-xs font-medium text-neutral-100 transition hover:bg-white/15 active:scale-[0.98] cursor-pointer"
+              >
+                <ArrowUp className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                <span>Swipe Up</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onSimulateGesture('swipe-down')}
+                className="flex items-center justify-center gap-1.5 rounded-full border border-white/12 bg-white/8 px-3 py-2 text-xs font-medium text-neutral-100 transition hover:bg-white/15 active:scale-[0.98] cursor-pointer"
+              >
+                <ArrowDown className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                <span>Swipe Down</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onSimulateGesture('tap')}
+                className="flex items-center justify-center gap-1.5 rounded-full border border-white/12 bg-white/8 px-3 py-2 text-xs font-medium text-neutral-100 transition hover:bg-white/15 active:scale-[0.98] cursor-pointer"
+              >
+                <MousePointerClick className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                <span>1x Tap</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onSimulateGesture('double-tap')}
+                className="flex items-center justify-center gap-1.5 rounded-full border border-white/12 bg-white/8 px-3 py-2 text-xs font-medium text-neutral-300 transition hover:bg-white/15 hover:text-white active:scale-[0.98] cursor-pointer"
+              >
+                <LogOut className="h-3.5 w-3.5 shrink-0 text-neutral-400" />
+                <span>2x Tap</span>
+              </button>
+            </>
+          )}
         </div>
       )}
     </section>

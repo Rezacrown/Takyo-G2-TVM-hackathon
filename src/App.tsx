@@ -12,15 +12,25 @@ import { getG2BridgeController, type G2ConnectionStatus } from './g2/bridge-cont
 import type { HudGesture } from './g2/events.ts'
 import { renderRadarHud } from './g2/renderer.ts'
 import {
+  applyTradeReceipt,
   createInitialHudState,
   focusPinnedNarrative,
+  openConfirmGate,
   reduceHudEvent,
   selectActiveNarrative,
+  selectLeadToken,
   updateHudPreferences,
   updateHudRadar,
+  updateHudSession,
   type G2HudState,
 } from './g2/state-machine.ts'
-import { fetchHealth, fetchRadar } from './lib/api.ts'
+import {
+  executeConfirmedTrade,
+  fetchHealth,
+  fetchHistory,
+  fetchRadar,
+  fetchSession,
+} from './lib/api.ts'
 import {
   loadBrowserPreferences,
   parseStoredPreferences,
@@ -34,8 +44,10 @@ import {
 } from './shared/catalog.ts'
 import type {
   HealthResponse,
+  HistoryResponse,
   LanguageCode,
   NarrativeId,
+  TradeProposal,
   TraderPreferences,
 } from './shared/types.ts'
 
@@ -47,7 +59,9 @@ export function App() {
     createInitialHudState(loadBrowserPreferences()),
   )
   const [health, setHealth] = useState<HealthResponse | null>(null)
+  const [history, setHistory] = useState<HistoryResponse | null>(null)
   const [loadingRadar, setLoadingRadar] = useState(true)
+  const [loadingTrading, setLoadingTrading] = useState(false)
   const [connectionStatus, setConnectionStatus] = useState<G2ConnectionStatus>('connecting')
   const [connectionDetail, setConnectionDetail] = useState('Initializing Even G2 bridge...')
   const [toastMessage, setToastMessage] = useState<string | null>(null)
@@ -78,17 +92,49 @@ export function App() {
     [bridge],
   )
 
+  const refreshTradingData = useCallback(async () => {
+    setLoadingTrading(true)
+    try {
+      const [sessionData, historyData] = await Promise.all([
+        fetchSession().catch(() => null),
+        fetchHistory().catch(() => null),
+      ])
+      if (sessionData) {
+        setHudState(prev => updateHudSession(prev, sessionData))
+      }
+      if (historyData) setHistory(historyData)
+    } finally {
+      setLoadingTrading(false)
+    }
+  }, [])
+
   const applyGesture = useCallback(
     (gesture: HudGesture) => {
       const transition = reduceHudEvent(hudStateRef.current, gesture)
       hudStateRef.current = transition.state
       setHudState(transition.state)
+
       if (transition.effect === 'shutdown') {
         bridge.requestShutdown()
         showToast('2x Tap: Requested Even G2 system exit dialog')
+      } else if (transition.effect === 'execute-trade' && transition.executeRequest) {
+        const req = transition.executeRequest
+        void executeConfirmedTrade(req)
+          .catch(err => ({
+            ok: false,
+            configured: true,
+            action: req.action,
+            symbol: req.symbol,
+            message: err instanceof Error ? err.message : 'Trade execution failed',
+          }))
+          .then(receipt => {
+            setHudState(prev => applyTradeReceipt(prev, receipt))
+            showToast(receipt.message)
+            void refreshTradingData()
+          })
       }
     },
-    [bridge, showToast],
+    [bridge, refreshTradingData, showToast],
   )
 
   // Attach to singleton Even G2 Bridge (connects once even under React StrictMode).
@@ -132,13 +178,20 @@ export function App() {
     const seq = ++requestSeqRef.current
     setLoadingRadar(true)
     try {
-      const [radarData, healthData] = await Promise.all([
+      const [radarData, healthData, sessionData, historyData] = await Promise.all([
         fetchRadar(lang),
         fetchHealth().catch(() => null),
+        fetchSession().catch(() => null),
+        fetchHistory().catch(() => null),
       ])
       if (seq !== requestSeqRef.current) return
-      setHudState(prev => updateHudRadar(prev, radarData, null))
+      setHudState(prev => {
+        let next = updateHudRadar(prev, radarData, null)
+        if (sessionData) next = updateHudSession(next, sessionData)
+        return next
+      })
       if (healthData) setHealth(healthData)
+      if (historyData) setHistory(historyData)
     } catch (err) {
       if (seq !== requestSeqRef.current) return
       const message = err instanceof Error ? err.message : 'Unable to fetch live OKX radar'
@@ -226,7 +279,19 @@ export function App() {
     setHudState(prev => focusPinnedNarrative(prev, narrativeId))
   }, [])
 
+  const handleProposeTrade = useCallback(
+    (proposal: TradeProposal) => {
+      const returnScreen = activeTab === 'trade' ? 'trading-session' : 'narrative-radar'
+      const next = openConfirmGate(hudStateRef.current, proposal, returnScreen)
+      hudStateRef.current = next
+      setHudState(next)
+      showToast('Confirm Gate opened on Even G2 — 1x Tap to confirm')
+    },
+    [activeTab, showToast],
+  )
+
   const activeNarrative = selectActiveNarrative(hudState)
+  const leadToken = selectLeadToken(hudState)
 
   return (
     <div className="min-h-screen bg-[#ECECEF] text-neutral-950">
@@ -254,6 +319,8 @@ export function App() {
           {activeTab !== 'home' && (
             <G2LensMirror
               hudText={hudText}
+              screen={hudState.screen}
+              confirmStatus={hudState.confirmStatus}
               connectionStatus={connectionStatus}
               connectionDetail={connectionDetail}
               lastGesture={hudState.lastGesture}
@@ -269,11 +336,14 @@ export function App() {
           {activeTab === 'home' && (
             <HomeTab
               radar={hudState.radar}
+              session={hudState.session}
               loading={loadingRadar}
               error={hudState.radarError}
               preferences={hudState.preferences}
               activeNarrative={activeNarrative}
               activePinnedIndex={hudState.activePinnedIndex}
+              screen={hudState.screen}
+              confirmStatus={hudState.confirmStatus}
               lastGesture={hudState.lastGesture}
               hudText={hudText}
               connectionStatus={connectionStatus}
@@ -281,6 +351,7 @@ export function App() {
               onSimulateGesture={applyGesture}
               onFocusOnG2={handleFocusOnG2}
               onOpenMarket={() => setActiveTab('market')}
+              onOpenTrade={() => setActiveTab('trade')}
               onRefresh={() => void refreshLiveData(hudState.preferences.language)}
             />
           )}
@@ -299,9 +370,25 @@ export function App() {
             />
           )}
 
-          {activeTab === 'trade' && <TradeTab health={health} />}
+          {activeTab === 'trade' && (
+            <TradeTab
+              session={hudState.session}
+              loading={loadingTrading}
+              preferences={hudState.preferences}
+              activeNarrative={activeNarrative}
+              leadToken={leadToken}
+              onRefresh={() => void refreshTradingData()}
+              onProposeTrade={handleProposeTrade}
+            />
+          )}
 
-          {activeTab === 'history' && <HistoryTab health={health} />}
+          {activeTab === 'history' && (
+            <HistoryTab
+              history={history}
+              loading={loadingTrading}
+              onRefresh={() => void refreshTradingData()}
+            />
+          )}
 
           {activeTab === 'settings' && (
             <SettingsTab
