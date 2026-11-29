@@ -6,43 +6,10 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no"
     />
-    <title>Takyo — G2 Companion</title>
-    <style>
-      html,
-      body {
-        margin: 0;
-        height: 100%;
-        /* Even Realities dark-theme WebView surface (#232323) + light text (#E5E5E5). */
-        background: #232323;
-        color: #e5e5e5;
-        font: 14px/1.5 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-        /* Prevent WebView pinch/double-tap zoom and rubber-band scroll. */
-        touch-action: manipulation;
-        -webkit-text-size-adjust: 100%;
-        overscroll-behavior: none;
-      }
-      #app {
-        display: flex;
-        flex-direction: column;
-        height: 100%;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-        padding: 24px;
-        box-sizing: border-box;
-        text-align: center;
-      }
-      .muted {
-        color: #a3a3a3;
-        font-size: 13px;
-      }
-    </style>
+    <title>Takyo — Even G2 Narrative Radar</title>
   </head>
-  <body>
-    <main id="app">
-      <strong>NarraPulse Companion</strong>
-      <div id="status" class="muted">Connecting to Even G2 bridge...</div>
-    </main>
-    <script type="module" src="/src/main.ts"></script>
+  <body class="bg-[#F7F7F8] text-neutral-950 antialiased selection:bg-neutral-900 selection:text-white">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
