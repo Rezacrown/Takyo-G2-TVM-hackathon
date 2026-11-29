@@ -1,18 +1,18 @@
 import { AlertCircle, ArrowDownLeft, ArrowUpRight, Clock3, RefreshCw } from 'lucide-react'
+import { Badge } from '../components/ui/badge.tsx'
+import { Button } from '../components/ui/button.tsx'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card.tsx'
 import { formatRelativeTime, formatUsdPrice } from '../lib/format.ts'
 import { cn } from '../lib/utils.ts'
 import type { HistoryResponse } from '../shared/types.ts'
-import { Badge } from './ui/badge.tsx'
-import { Button } from './ui/button.tsx'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card.tsx'
 
-export interface HistoryTabProps {
+export interface HistoryPageProps {
   history: HistoryResponse | null
   loading: boolean
   onRefresh: () => void
 }
 
-export function HistoryTab({ history, loading, onRefresh }: HistoryTabProps) {
+export function HistoryPage({ history, loading, onRefresh }: HistoryPageProps) {
   const configured = Boolean(history?.configured)
   const orders = history?.orders ?? []
 
@@ -76,12 +76,11 @@ export function HistoryTab({ history, loading, onRefresh }: HistoryTabProps) {
         <Card className="p-6 text-center">
           <p className="text-sm font-semibold text-neutral-900">No recent OKX Demo orders yet</p>
           <p className="mt-1 text-xs text-neutral-500">
-            Execute a confirmed trade via G2 Quick Actions or the Trade tab to see live OKX fills
+            Execute a confirmed trade via G2 Quick Actions or the Trade page to see live OKX fills
             appear here.
           </p>
         </Card>
       ) : (
-        /* Activity-style order cards modeled directly after docs/design/webview-reference.png */
         <div className="space-y-2.5">
           {orders.map(order => {
             const isBuy = order.side === 'buy'
@@ -95,9 +94,7 @@ export function HistoryTab({ history, loading, onRefresh }: HistoryTabProps) {
                     <span
                       className={cn(
                         'flex h-9 w-9 shrink-0 items-center justify-center rounded-full',
-                        isBuy
-                          ? 'bg-emerald-50 text-emerald-700'
-                          : 'bg-neutral-100 text-neutral-800',
+                        isBuy ? 'bg-emerald-50 text-emerald-700' : 'bg-neutral-100 text-neutral-800',
                       )}
                     >
                       {isBuy ? (

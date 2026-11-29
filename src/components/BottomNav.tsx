@@ -1,10 +1,11 @@
 import { CandlestickChart, Clock3, Compass, Home, Settings } from 'lucide-react'
+import { buildRouteHref, type AppRouteId } from '../lib/router.ts'
 import { cn } from '../lib/utils.ts'
 
-export type CompanionTabId = 'home' | 'market' | 'trade' | 'history' | 'settings'
+export type CompanionTabId = AppRouteId
 
 export const NAV_TABS: readonly {
-  id: CompanionTabId
+  id: AppRouteId
   label: string
   icon: typeof Home
 }[] = [
@@ -16,13 +17,14 @@ export const NAV_TABS: readonly {
 ] as const
 
 export interface BottomNavProps {
-  activeTab: CompanionTabId
-  onSelectTab: (tab: CompanionTabId) => void
+  activeTab: AppRouteId
+  onSelectTab: (tab: AppRouteId) => void
 }
 
 /**
- * Unified mobile-width 5-tab bottom pill navigation anchored cleanly to the centered 430px shell
- * across both mobile WebView and desktop browsers.
+ * Unified mobile-width 5-page bottom pill navigation anchored cleanly to the centered 430px shell.
+ * Uses semantic `<a href>` links backed by the dual-mode SPA router (History API on HTTP/HTTPS,
+ * Hash fallback inside `.ehpk` WebViews).
  */
 export function BottomNav({ activeTab, onSelectTab }: BottomNavProps) {
   return (
@@ -35,10 +37,14 @@ export function BottomNav({ activeTab, onSelectTab }: BottomNavProps) {
           const Icon = tab.icon
           const active = activeTab === tab.id
           return (
-            <button
+            <a
               key={tab.id}
-              type="button"
-              onClick={() => onSelectTab(tab.id)}
+              href={buildRouteHref(tab.id)}
+              onClick={event => {
+                if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+                event.preventDefault()
+                onSelectTab(tab.id)
+              }}
               aria-current={active ? 'page' : undefined}
               className={cn(
                 'flex flex-col items-center justify-center gap-0.5 rounded-2xl py-2 text-[10.5px] font-medium transition cursor-pointer',
@@ -48,13 +54,10 @@ export function BottomNav({ activeTab, onSelectTab }: BottomNavProps) {
               )}
             >
               <Icon
-                className={cn(
-                  'h-[18px] w-[18px]',
-                  active ? 'text-neutral-950' : 'text-neutral-500',
-                )}
+                className={cn('h-[18px] w-[18px]', active ? 'text-neutral-950' : 'text-neutral-500')}
               />
               <span>{tab.label}</span>
-            </button>
+            </a>
           )
         })}
       </div>

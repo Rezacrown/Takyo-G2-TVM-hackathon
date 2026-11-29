@@ -85,29 +85,29 @@ npm run simulate
 ## 5. Arsitektur Ringkas
 
 ```text
-├── app.json                     # Even Hub manifest (com.rezacrown.takyo, g2-microphone + exact origin whitelist)
-├── Dockerfile                   # Multi-stage Node 22 Alpine image (PORT=3000, HEALTHCHECK /health)
+├── app.json                         # Even Hub manifest (com.rezacrown.takyo, g2-microphone + exact origin whitelist)
+├── Dockerfile                       # Multi-stage Node 22 Alpine image (PORT=3000, HEALTHCHECK /health)
 ├── server/
-│   ├── index.ts                 # Node 22 entrypoint (auto-loads local .env, binds 0.0.0.0:PORT)
-│   ├── app.ts                   # Hono API + CORS + SPA static server for dist/
-│   ├── okx-public.ts            # Live OKX V5 public SWAP tickers, funding rates & instruments (ctVal/lotSz/minSz)
-│   ├── okx-demo.ts              # Signed OKX V5 Demo adapter (unconditional x-simulated-trading: 1, guardrails)
-│   ├── rss-feeds.ts             # Live 4-source RSS fetcher & keyword/sentiment scorer (5-min cache)
-│   ├── sentiment.ts             # Groq qwen/qwen3.8-27b narrative summarizer + deterministic EN/ID fallback
-│   ├── voice-intent.ts          # PCM16→WAV wrapper + Groq Whisper STT + 5-tool LLM parser (proposal-only!)
-│   ├── alerts-store.ts          # Live Price Alerts store & evaluator (above / below / move_pct)
-│   └── radar-service.ts         # Orchestrates live OKX + RSS + Sentiment + triggered alerts
+│   ├── index.ts                     # Node 22 entrypoint (auto-loads local .env, binds 0.0.0.0:PORT)
+│   ├── app.ts                       # Hono API + CORS + SPA static server for dist/
+│   ├── okx-public.ts                # Live OKX V5 Demo SWAP tickers, funding & instruments (x-simulated-trading: 1)
+│   ├── okx-demo.ts                  # OKX V5 Demo orchestrator (uses server/okx/{types,sizing,signer,validator}.ts)
+│   ├── rss-feeds.ts                 # Live 4-source RSS fetcher & keyword/sentiment scorer (5-min cache)
+│   ├── sentiment.ts                 # Groq qwen/qwen3.8-27b scorer + sentiment-deterministic.ts fallback
+│   ├── voice-intent.ts              # Voice Intent orchestrator (uses server/voice/{wav,tools-schema,deterministic-parser,proposal-builder}.ts)
+│   ├── alerts-store.ts              # Live Price Alerts store & evaluator (above / below / move_pct)
+│   └── radar-service.ts             # Orchestrates live OKX + RSS + Sentiment + triggered alerts
 ├── src/
-│   ├── main.tsx                 # Imports @evenrealities/even_hub_sdk FIRST (prevents shadow-timers collision)
-│   ├── g2/
-│   │   ├── bridge-controller.ts # Singleton SDK 0.0.16 bridge, serialized writes, debounced storage, G2 mic PCM
-│   │   ├── events.ts            # Protobuf zero-safe event classifier (DOUBLE_CLICK before CLICK)
-│   │   ├── state-machine.ts     # Pure 6-screen HUD state machine (Radar, Quick, Confirm, Session, Voice, Alert)
-│   │   └── renderer.ts          # 576×288 monochrome G2 LVGL renderer (█ / ▒ solid glyphs, never ░)
-│   ├── components/              # Unified 430px shadcn neutral companion UI (5 tabs + Live G2 Lens Mirror + VoiceBar)
-│   └── shared/                  # Shared 8-narrative / 31-symbol catalog (incl. GRAM) & strict TypeScript types
-├── scripts/e2e-simulator.mjs    # Automated headless simulator verification script
-└── tests/                       # Vitest backend & HUD state machine tests
+│   ├── main.tsx                     # Imports @evenrealities/even_hub_sdk FIRST (prevents shadow-timers collision)
+│   ├── App.tsx                      # Lean 430px multi-page SPA shell (Home, Market, Trade, History, Settings)
+│   ├── lib/router.ts                # Dual-mode SPA router (History API on HTTP/HTTPS + Hash fallback in .ehpk)
+│   ├── hooks/                       # useTakyoApp.ts & useTakyoPreferences.ts reactive orchestrators
+│   ├── pages/                       # HomePage, MarketPage, TradePage, HistoryPage, SettingsPage
+│   ├── components/                  # G2LensMirror, VoiceBar, NarrativeCard, home/*, trade/*, settings/*, ui/*
+│   ├── g2/                          # bridge-controller, events, renderer, format, state-machine/{types,selectors,proposals,reducer,reducers-trading}
+│   └── shared/                      # Verified 8-narrative / 32 live OKX Demo SWAP catalog (incl. GRAM) & types
+├── scripts/e2e-simulator.mjs        # Automated headless simulator verification script
+└── tests/                           # Vitest backend, G2 HUD, and dual-mode SPA router tests
 ```
 
 ---

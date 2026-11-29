@@ -1,14 +1,9 @@
-import {
-  CheckCircle2,
-  ChevronDown,
-  ChevronRight,
-  Compass,
-  Globe2,
-  Server,
-  XCircle,
-} from 'lucide-react'
+import { ChevronDown, ChevronRight, Compass, Globe2 } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
-import { formatRelativeTime } from '../lib/format.ts'
+import { SystemStatusCard } from '../components/settings/SystemStatusCard.tsx'
+import { Button } from '../components/ui/button.tsx'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card.tsx'
+import { Separator } from '../components/ui/separator.tsx'
 import { cn } from '../lib/utils.ts'
 import {
   MAX_NOTIONAL_USD,
@@ -16,21 +11,14 @@ import {
   MIN_NOTIONAL_USD,
   PRESET_NOTIONALS,
 } from '../shared/catalog.ts'
-import type {
-  HealthResponse,
-  LanguageCode,
-  TraderPreferences,
-} from '../shared/types.ts'
-import { Button } from './ui/button.tsx'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card.tsx'
-import { Separator } from './ui/separator.tsx'
+import type { HealthResponse, LanguageCode, TraderPreferences } from '../shared/types.ts'
 
 const LANGUAGE_OPTIONS: readonly { code: LanguageCode; label: string }[] = [
   { code: 'en', label: 'English' },
   { code: 'id', label: 'Bahasa Indonesia' },
 ] as const
 
-export interface SettingsTabProps {
+export interface SettingsPageProps {
   preferences: TraderPreferences
   health: HealthResponse | null
   onChangeLanguage: (lang: LanguageCode) => void
@@ -38,13 +26,13 @@ export interface SettingsTabProps {
   onOpenMarket: () => void
 }
 
-export function SettingsTab({
+export function SettingsPage({
   preferences,
   health,
   onChangeLanguage,
   onChangeNotional,
   onOpenMarket,
-}: SettingsTabProps) {
+}: SettingsPageProps) {
   const pinnedCount = preferences.pinnedNarrativeIds.length
   const maxOrderUsd = health?.maxOrderUsd ?? MAX_NOTIONAL_USD
   const isPreset = (PRESET_NOTIONALS as readonly number[]).includes(preferences.defaultNotionalUsd)
@@ -57,9 +45,7 @@ export function SettingsTab({
     const matchesPreset = (PRESET_NOTIONALS as readonly number[]).includes(
       preferences.defaultNotionalUsd,
     )
-    if (!matchesPreset) {
-      setCustomMode(true)
-    }
+    if (!matchesPreset) setCustomMode(true)
     setCustomInput(String(preferences.defaultNotionalUsd))
   }, [preferences.defaultNotionalUsd])
 
@@ -73,12 +59,13 @@ export function SettingsTab({
     event.preventDefault()
     const parsed = Number.parseFloat(customInput)
     if (!Number.isFinite(parsed) || parsed < MIN_NOTIONAL_USD || parsed > maxOrderUsd) {
-      setCustomError(`Enter a USD amount between $${MIN_NOTIONAL_USD} and $${maxOrderUsd.toLocaleString('en-US')}.`)
+      setCustomError(
+        `Enter a USD amount between $${MIN_NOTIONAL_USD} and $${maxOrderUsd.toLocaleString('en-US')}.`,
+      )
       return
     }
-    const rounded = Math.round(parsed)
     setCustomError(null)
-    onChangeNotional(rounded)
+    onChangeNotional(Math.round(parsed))
   }
 
   return (
@@ -90,7 +77,6 @@ export function SettingsTab({
         </p>
       </div>
 
-      {/* Shortcut to Market for Narrative & Coin Watchlist */}
       <button
         type="button"
         onClick={onOpenMarket}
@@ -112,7 +98,6 @@ export function SettingsTab({
         <ChevronRight className="h-4 w-4 shrink-0 text-neutral-400" />
       </button>
 
-      {/* Language Selector & Default Quick-Order Notional (Preset + Custom USD) */}
       <Card>
         <CardHeader className="p-4 pb-3">
           <CardTitle className="flex items-center gap-2 text-sm">
@@ -124,7 +109,6 @@ export function SettingsTab({
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4 p-4 pt-0">
-          {/* Language Select Dropdown */}
           <div>
             <label
               htmlFor="takyo-language-select"
@@ -154,7 +138,6 @@ export function SettingsTab({
 
           <Separator />
 
-          {/* Default Quick-Order Notional (Preset + Custom USD) */}
           <div>
             <div className="mb-2 flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-neutral-700">
@@ -246,59 +229,7 @@ export function SettingsTab({
         </CardContent>
       </Card>
 
-      {/* Live System Health */}
-      <Card>
-        <CardHeader className="p-4 pb-3">
-          <CardTitle className="flex items-center gap-2 text-sm">
-            <Server className="h-4 w-4 text-neutral-700" />
-            <span>Live Backend Status</span>
-          </CardTitle>
-          <CardDescription>
-            Direct telemetry from <code className="font-mono text-[11px]">GET /health</code>
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-2 p-4 pt-0 text-xs">
-          <StatusRow
-            label="OKX V5 Public SWAP"
-            ok={health?.okxPublicReachable ?? false}
-            detail={health?.okxPublicReachable ? 'Reachable' : 'Checking'}
-          />
-          <StatusRow
-            label="Groq LLM Sentiment"
-            ok={health?.groqConfigured ?? false}
-            detail={health?.groqConfigured ? 'Llama 3.3' : 'Live formula'}
-          />
-          <StatusRow
-            label="OKX V5 Demo Keys"
-            ok={health?.okxDemoConfigured ?? false}
-            detail={health?.okxDemoConfigured ? 'Configured' : 'Not configured'}
-          />
-          <div className="flex items-center justify-between pt-1 text-[11px] text-neutral-500">
-            <span>
-              RSS Cache ({health?.rssHealthyFeeds ?? 0}/{health?.rssFeedCount ?? 4} feeds)
-            </span>
-            <span className="font-mono tabular-nums text-neutral-800">
-              {health?.rssCacheTimestamp ? formatRelativeTime(health.rssCacheTimestamp) : 'Pending'}
-            </span>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
-  )
-}
-
-function StatusRow({ label, ok, detail }: { label: string; ok: boolean; detail: string }) {
-  return (
-    <div className="flex items-center justify-between gap-2 rounded-xl bg-neutral-50 px-3 py-2">
-      <div className="flex items-center gap-2 font-medium text-neutral-800">
-        {ok ? (
-          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-        ) : (
-          <XCircle className="h-4 w-4 shrink-0 text-neutral-400" />
-        )}
-        <span>{label}</span>
-      </div>
-      <span className="text-[11px] text-neutral-500">{detail}</span>
+      <SystemStatusCard health={health} />
     </div>
   )
 }

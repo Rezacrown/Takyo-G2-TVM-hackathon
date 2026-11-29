@@ -1,22 +1,8 @@
-import {
-  ChevronDown,
-  ChevronUp,
-  ExternalLink,
-  Eye,
-  EyeOff,
-  Newspaper,
-  Pin,
-  Sparkles,
-} from 'lucide-react'
-import { useState } from 'react'
-import {
-  formatFundingRate,
-  formatRelativeTime,
-  formatSignedPercent,
-  formatUsdPrice,
-} from '../lib/format.ts'
+import { Eye, EyeOff, Newspaper, Pin, Sparkles } from 'lucide-react'
+import { formatFundingRate, formatSignedPercent, formatUsdPrice } from '../lib/format.ts'
 import { cn } from '../lib/utils.ts'
 import type { NarrativeId, NarrativeSnapshot, SentimentDirection } from '../shared/types.ts'
+import { NarrativeNewsList } from './NarrativeNewsList.tsx'
 import { Badge } from './ui/badge.tsx'
 import { Card } from './ui/card.tsx'
 
@@ -52,8 +38,6 @@ export function NarrativeCard({
   onToggleToken,
   onFocusOnG2,
 }: NarrativeCardProps) {
-  const [newsOpen, setNewsOpen] = useState(false)
-
   const narrativeStyle = DIRECTION_STYLES[narrative.sentimentDirection]
   const newsStyle = DIRECTION_STYLES[narrative.newsSentiment.direction]
   const pinDisabled = isPinned ? !canUnpin : !canPinMore
@@ -66,17 +50,13 @@ export function NarrativeCard({
       )}
     >
       <div className="p-4">
-        {/* Header: Narrative Title + Narrative Explanation + Pin Toggle */}
         <div className="flex items-start justify-between gap-2.5">
           <button
             type="button"
             onClick={() => {
               if (isPinned) onFocusOnG2(narrative.id)
             }}
-            className={cn(
-              'min-w-0 text-left',
-              isPinned ? 'cursor-pointer group' : 'cursor-default',
-            )}
+            className={cn('min-w-0 text-left', isPinned ? 'cursor-pointer group' : 'cursor-default')}
           >
             <div className="flex flex-wrap items-center gap-1.5">
               <h3 className="text-[15px] font-semibold tracking-tight text-neutral-950 group-hover:underline">
@@ -88,9 +68,7 @@ export function NarrativeCard({
                 </Badge>
               )}
             </div>
-            <p className="mt-1 text-xs leading-relaxed text-neutral-500">
-              {narrative.description}
-            </p>
+            <p className="mt-1 text-xs leading-relaxed text-neutral-500">{narrative.description}</p>
           </button>
 
           <button
@@ -118,7 +96,6 @@ export function NarrativeCard({
           </button>
         </div>
 
-        {/* Narrative Sentiment + News Sentiment Summary Panel */}
         <div className="mt-3 rounded-xl border border-neutral-200/75 bg-neutral-50/75 p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
@@ -181,7 +158,6 @@ export function NarrativeCard({
           </div>
         </div>
 
-        {/* G2 Coin Selector Grid (2x2 for crisp mobile/430px framing) */}
         <div className="mt-3">
           <div className="mb-1.5 flex items-center justify-between text-[11px] text-neutral-500">
             <span>Coins shown on G2 ({enabledTokens.length}/{narrative.tokens.length})</span>
@@ -240,56 +216,7 @@ export function NarrativeCard({
           </div>
         </div>
 
-        {/* Expandable Live RSS Headlines with Per-Headline Sentiment */}
-        <div className="mt-3 border-t border-neutral-100 pt-2.5">
-          <button
-            type="button"
-            onClick={() => setNewsOpen(prev => !prev)}
-            className="flex w-full items-center justify-between text-xs font-medium text-neutral-600 hover:text-neutral-950 cursor-pointer"
-          >
-            <span className="inline-flex items-center gap-1.5">
-              <Newspaper className="h-3.5 w-3.5 text-neutral-400" />
-              <span>Live RSS Headlines ({narrative.news.length})</span>
-            </span>
-            {newsOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-          </button>
-
-          {newsOpen && (
-            <div className="mt-2.5 space-y-2">
-              {narrative.news.length === 0 ? (
-                <p className="rounded-xl bg-neutral-50 px-3 py-2 text-xs text-neutral-500">
-                  No direct RSS headline match in the current 5-minute window — sentiment is derived from live OKX SWAP momentum and funding rates.
-                </p>
-              ) : (
-                narrative.news.map(item => {
-                  const itemStyle = DIRECTION_STYLES[item.sentiment]
-                  return (
-                    <a
-                      key={item.id}
-                      href={item.link || '#'}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="flex items-start justify-between gap-2 rounded-xl bg-neutral-50/90 px-3 py-2 text-xs transition hover:bg-neutral-100"
-                    >
-                      <div className="min-w-0">
-                        <p className="font-medium leading-snug text-neutral-900">{item.title}</p>
-                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10.5px] text-neutral-500">
-                          <Badge variant={itemStyle.badge} className="px-1.5 py-0 text-[9.5px]">
-                            {item.sentiment}
-                          </Badge>
-                          <span className="font-medium text-neutral-700">{item.source}</span>
-                          <span>·</span>
-                          <span>{formatRelativeTime(item.publishedAt)}</span>
-                        </div>
-                      </div>
-                      <ExternalLink className="mt-0.5 h-3.5 w-3.5 shrink-0 text-neutral-400" />
-                    </a>
-                  )
-                })
-              )}
-            </div>
-          )}
-        </div>
+        <NarrativeNewsList news={narrative.news} />
       </div>
     </Card>
   )

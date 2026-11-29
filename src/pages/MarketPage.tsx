@@ -1,15 +1,19 @@
 import { AlertCircle, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
+import { NarrativeCard } from '../components/NarrativeCard.tsx'
+import { Badge } from '../components/ui/badge.tsx'
+import { Button } from '../components/ui/button.tsx'
+import { Card } from '../components/ui/card.tsx'
 import { formatRelativeTime } from '../lib/format.ts'
 import { cn } from '../lib/utils.ts'
-import { ALL_CATALOG_SYMBOLS, MAX_PINNED_NARRATIVES, MIN_PINNED_NARRATIVES } from '../shared/catalog.ts'
+import {
+  ALL_CATALOG_SYMBOLS,
+  MAX_PINNED_NARRATIVES,
+  MIN_PINNED_NARRATIVES,
+} from '../shared/catalog.ts'
 import type { NarrativeId, RadarResponse, TraderPreferences } from '../shared/types.ts'
-import { NarrativeCard } from './NarrativeCard.tsx'
-import { Badge } from './ui/badge.tsx'
-import { Button } from './ui/button.tsx'
-import { Card } from './ui/card.tsx'
 
-export interface MarketTabProps {
+export interface MarketPageProps {
   radar: RadarResponse | null
   loading: boolean
   error: string | null
@@ -21,7 +25,7 @@ export interface MarketTabProps {
   onFocusOnG2: (narrativeId: NarrativeId) => void
 }
 
-export function MarketTab({
+export function MarketPage({
   radar,
   loading,
   error,
@@ -31,7 +35,7 @@ export function MarketTab({
   onTogglePin,
   onToggleToken,
   onFocusOnG2,
-}: MarketTabProps) {
+}: MarketPageProps) {
   const [filter, setFilter] = useState<'all' | 'pinned'>('all')
   const pinnedSet = new Set(preferences.pinnedNarrativeIds)
   const pinnedCount = preferences.pinnedNarrativeIds.length
@@ -40,7 +44,6 @@ export function MarketTab({
     ? radar.narratives.filter(n => (filter === 'pinned' ? pinnedSet.has(n.id) : true))
     : []
 
-  // Keep pinned Narratives first in their active G2 rotation order.
   const orderedNarratives = [...visibleNarratives].sort((a, b) => {
     const aPinned = pinnedSet.has(a.id) ? 0 : 1
     const bPinned = pinnedSet.has(b.id) ? 0 : 1
@@ -50,7 +53,6 @@ export function MarketTab({
 
   return (
     <div className="space-y-3.5">
-      {/* Header & Filter Pills */}
       <div className="flex items-start justify-between gap-2">
         <div>
           <h2 className="text-lg font-semibold tracking-tight text-neutral-950">Market</h2>
@@ -71,7 +73,6 @@ export function MarketTab({
         </Button>
       </div>
 
-      {/* Filter Segmented Control + Live Metadata */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="inline-flex rounded-full border border-neutral-200 bg-white p-0.5">
           <button
@@ -115,7 +116,6 @@ export function MarketTab({
         </div>
       )}
 
-      {/* Honest Error State (Zero Mock Fallback) */}
       {error && (
         <Card className="border-red-200 bg-red-50/70 p-4">
           <div className="flex items-start gap-2.5 text-xs text-red-800">
@@ -123,14 +123,13 @@ export function MarketTab({
             <div>
               <div className="font-semibold">Live market feed unavailable</div>
               <p className="mt-0.5 text-red-700">
-                {error}. Takyo does not display synthetic mock prices — retry once the OKX public API is reachable.
+                {error}. Takyo does not display synthetic mock prices — retry once the OKX API is reachable.
               </p>
             </div>
           </div>
         </Card>
       )}
 
-      {/* Loading Skeleton */}
       {!radar && loading && !error && (
         <div className="space-y-3">
           {[0, 1, 2].map(idx => (
@@ -147,7 +146,6 @@ export function MarketTab({
         </div>
       )}
 
-      {/* 8 Narrative Cards */}
       <div className="space-y-3">
         {orderedNarratives.map(narrative => (
           <NarrativeCard
