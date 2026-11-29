@@ -60,6 +60,7 @@ function makeSampleRadar(): RadarResponse {
     rssHealthyFeeds: 4,
     rssFeedCount: 4,
     narratives,
+    triggeredAlerts: [],
   }
 }
 
@@ -297,5 +298,95 @@ describe('G2 HUD State Machine & Renderer Seam', () => {
       expect(measured.lineCount).toBeLessThanOrEqual(5)
       expect(measured.height).toBeLessThanOrEqual(272)
     }
+  })
+
+  it('handles Hold-to-Speak Voice Capture -> Confirm Gate and Price Alert Interrupt 1x Act / 2x Dismiss', async () => {
+    const { applyTriggeredAlerts, applyVoiceIntent } = await import('../src/g2/state-machine.ts')
+
+    let state = createInitialHudState(createDefaultPreferences())
+    state = updateHudRadar(state, makeSampleRadar())
+
+    // 1. Long-press starts G2 mic; double-tap cancels and closes hardware mic
+    const cancelStart = reduceHudEvent(state, 'long-press')
+    expect(cancelStart.effect).toBe('start-mic')
+    const cancelVoice = reduceHudEvent(cancelStart.state, 'double-tap')
+    expect(cancelVoice.effect).toBe('stop-mic-cancel')
+    expect(cancelVoice.state.screen).toBe('narrative-radar')
+
+    // Long-press -> long-press release submits audio
+    const startStep = reduceHudEvent(cancelVoice.state, 'long-press')
+    state = startStep.state
+    expect(startStep.effect).toBe('start-mic')
+    expect(state.screen).toBe('voice-capture')
+    expect(renderRadarHud(state)).toContain('LISTENING...')
+
+    const releaseStep = reduceHudEvent(state, 'long-press-release')
+    state = releaseStep.state
+    expect(releaseStep.effect).toBe('stop-mic-submit')
+    expect(renderRadarHud(state)).toContain('THINKING...')
+
+    // 2. Voice Intent proposal routes straight to Confirm Gate
+    state = applyVoiceIntent(state, {
+      ok: true,
+      configured: true,
+      source: 'groq',
+      transcript: 'Alert SOL above 120',
+      tool: 'propose_price_alert',
+      proposal: {
+        action: 'set_alert',
+        symbol: 'SOL',
+        alertCondition: 'above',
+        alertTargetPrice: 120,
+        transcript: 'Alert SOL above 120',
+        summaryLine: 'SET ALERT SOL ABOVE $120.00',
+        detailLine: 'LIVE $110.00 | G2 INTERRUPT',
+      },
+      message: 'Ready on Confirm Gate',
+    })
+    expect(state.screen).toBe('confirm-gate')
+    expect(renderRadarHud(state)).toContain('SET ALERT SOL ABOVE $120.00')
+
+    // 1x Tap on Confirm Gate emits create-alert (without movePct on an above alert)
+    const armStep = reduceHudEvent(state, 'tap')
+    expect(armStep.effect).toBe('create-alert')
+    expect(armStep.alertRequest).toEqual({
+      symbol: 'SOL',
+      condition: 'above',
+      targetPrice: 120,
+    })
+
+    // 3. Triggered Price Alert raises interrupt banner; 1x Tap acknowledges and jumps to Quick Actions for SOL
+    state = createInitialHudState(createDefaultPreferences())
+    state = updateHudRadar(state, makeSampleRadar())
+    state = applyTriggeredAlerts(state, [
+      {
+        id: 'al_sol_1',
+        symbol: 'SOL',
+        instId: 'SOL-USDT-SWAP',
+        condition: 'above',
+        targetPrice: 120,
+        movePct: null,
+        baselinePrice: 110,
+        upperTargetPrice: 120,
+        lowerTargetPrice: null,
+        currentPrice: 121.5,
+        distancePct: -1.2,
+        status: 'triggered',
+        createdAt: '2026-11-28T10:00:00.000Z',
+        triggeredAt: '2026-11-28T10:05:00.000Z',
+        triggeredPrice: 121.5,
+      },
+    ])
+    expect(state.screen).toBe('alert-interrupt')
+    const alertHud = renderRadarHud(state)
+    expect(alertHud).toContain('ALERT HIT')
+    expect(alertHud).toContain('SOL')
+    expect(measureTextWrap(alertHud, G2_MAX_CONTENT_WIDTH_PX).lineCount).toBeLessThanOrEqual(5)
+
+    const actStep = reduceHudEvent(state, 'tap')
+    expect(actStep.effect).toBe('ack-alert')
+    expect(actStep.ackAlertId).toBe('al_sol_1')
+    expect(actStep.state.screen).toBe('quick-actions')
+    expect(renderRadarHud(actStep.state)).toContain('QUICK ACTIONS · SOL')
   })
 })

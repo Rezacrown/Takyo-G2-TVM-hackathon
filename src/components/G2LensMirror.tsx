@@ -20,6 +20,8 @@ const SCREEN_LABELS: Record<HudScreen, string> = {
   'quick-actions': 'Quick Actions',
   'confirm-gate': 'Confirm Gate · Demo Only',
   'trading-session': 'Trading Session',
+  'voice-capture': 'Voice Intent · G2 Mic',
+  'alert-interrupt': 'Price Alert Triggered',
 }
 
 export interface G2LensMirrorProps {
@@ -53,9 +55,9 @@ export function G2LensMirror({
 }: G2LensMirrorProps) {
   const [collapsed, setCollapsed] = useState(collapsible && defaultCollapsed)
 
-  // Auto-expand whenever Confirm Gate opens so the mandatory approval screen is unmistakable.
+  // Auto-expand whenever Confirm Gate, Voice Capture, or Alert Interrupt is active.
   useEffect(() => {
-    if (screen === 'confirm-gate') {
+    if (screen === 'confirm-gate' || screen === 'alert-interrupt' || screen === 'voice-capture') {
       setCollapsed(false)
     }
   }, [screen])
@@ -64,6 +66,7 @@ export function G2LensMirror({
   const headlineLine = lines[0] ?? 'TAKYO RADAR'
   const tokensLine = lines[1] ?? ''
   const isConfirmPending = screen === 'confirm-gate' && confirmStatus === 'pending'
+  const isAlertInterrupt = screen === 'alert-interrupt'
 
   const statusLabel =
     connectionStatus === 'connected'
@@ -179,7 +182,7 @@ export function G2LensMirror({
 
       {showControls && (
         <div className="relative mt-3 grid grid-cols-2 gap-1.5">
-          {isConfirmPending ? (
+          {isConfirmPending || isAlertInterrupt ? (
             <>
               <button
                 type="button"
@@ -187,7 +190,7 @@ export function G2LensMirror({
                 className="flex items-center justify-center gap-1.5 rounded-full bg-emerald-600 px-3 py-2.5 text-xs font-semibold text-white transition hover:bg-emerald-500 active:scale-[0.98] cursor-pointer"
               >
                 <Check className="h-3.5 w-3.5 shrink-0" />
-                <span>1x Tap · Confirm</span>
+                <span>{isAlertInterrupt ? '1x Tap · Act' : '1x Tap · Confirm'}</span>
               </button>
               <button
                 type="button"
@@ -195,7 +198,7 @@ export function G2LensMirror({
                 className="flex items-center justify-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-2.5 text-xs font-semibold text-neutral-200 transition hover:bg-white/20 active:scale-[0.98] cursor-pointer"
               >
                 <X className="h-3.5 w-3.5 shrink-0" />
-                <span>2x Tap · Cancel</span>
+                <span>{isAlertInterrupt ? '2x Tap · Dismiss' : '2x Tap · Cancel'}</span>
               </button>
             </>
           ) : (

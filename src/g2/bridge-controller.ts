@@ -1,4 +1,5 @@
 import {
+  AudioInputSource,
   CreateStartUpPageContainer,
   TextContainerProperty,
   TextContainerUpgrade,
@@ -9,29 +10,34 @@ import { classifyEvenHubEvent, type HudGesture } from './events.ts'
 
 const MAIN_CONTAINER_ID = 1
 const MAIN_CONTAINER_NAME = 'takyo_radar'
+const STORAGE_DEBOUNCE_MS = 250
 
 export type G2ConnectionStatus = 'connecting' | 'connected' | 'browser-preview' | 'error'
 
 export interface G2BridgeCallbacks {
   onGesture: (gesture: HudGesture) => void
+  onAudioPcm?: (pcm: Uint8Array) => void
   onStatusChange: (status: G2ConnectionStatus, detail: string) => void
 }
 
 /**
  * Singleton Even Hub SDK 0.0.16 bridge controller.
  * Ensures createStartUpPageContainer is invoked at most once even under React StrictMode,
- * serializes all BLE/bridge writes, and tears down only on SYSTEM_EXIT_EVENT / ABNORMAL_EXIT_EVENT.
+ * serializes all BLE/bridge writes, debounces storage writes, manages G2 microphone PCM capture,
+ * and tears down only on SYSTEM_EXIT_EVENT / ABNORMAL_EXIT_EVENT.
  */
 export class G2BridgeController {
   private bridge: EvenAppBridge | null = null
   private unsubscribe: (() => void) | null = null
   private queue: Promise<unknown> = Promise.resolve()
   private initialized = false
+  private micActive = false
   private connectPromise: Promise<void> | null = null
   private lastRenderedContent = ''
   private status: G2ConnectionStatus = 'connecting'
   private statusDetail = 'Connecting to Even G2 bridge...'
   private callbacks: G2BridgeCallbacks | null = null
+  private storageTimers = new Map<string, ReturnType<typeof setTimeout>>()
 
   attach(initialContent: string, callbacks: G2BridgeCallbacks): () => void {
     this.callbacks = callbacks
@@ -111,12 +117,18 @@ export class G2BridgeController {
       this.updateStatus('connected', 'Connected to Even G2 HUD (576×288)')
 
       this.unsubscribe = bridge.onEvenHubEvent(event => {
+        if (event.audioEvent?.audioPcm && event.audioEvent.audioPcm.byteLength > 0) {
+          this.callbacks?.onAudioPcm?.(event.audioEvent.audioPcm)
+        }
+
         const gesture = classifyEvenHubEvent(event)
         if (gesture === 'teardown') {
           this.teardown()
           this.updateStatus('browser-preview', 'G2 session closed cleanly')
         }
-        this.callbacks?.onGesture(gesture)
+        if (gesture !== 'ignore') {
+          this.callbacks?.onGesture(gesture)
+        }
       })
     } catch {
       this.updateStatus(
@@ -145,6 +157,20 @@ export class G2BridgeController {
     )
   }
 
+  startGlassesMic(): void {
+    if (!this.bridge || !this.initialized || this.micActive) return
+    this.micActive = true
+    const bridge = this.bridge
+    void this.enqueue(() => bridge.audioControl(true, AudioInputSource.Glasses))
+  }
+
+  stopGlassesMic(): void {
+    if (!this.bridge || !this.micActive) return
+    this.micActive = false
+    const bridge = this.bridge
+    void this.enqueue(() => bridge.audioControl(false))
+  }
+
   requestShutdown(): void {
     if (!this.bridge || !this.initialized) return
     const bridge = this.bridge
@@ -166,11 +192,25 @@ export class G2BridgeController {
 
   writeStorage(key: string, value: string): void {
     if (!this.bridge) return
-    const bridge = this.bridge
-    void this.enqueue(() => bridge.setLocalStorage(key, value))
+    const existing = this.storageTimers.get(key)
+    if (existing) clearTimeout(existing)
+
+    const timer = setTimeout(() => {
+      this.storageTimers.delete(key)
+      if (!this.bridge) return
+      const bridge = this.bridge
+      void this.enqueue(() => bridge.setLocalStorage(key, value))
+    }, STORAGE_DEBOUNCE_MS)
+
+    this.storageTimers.set(key, timer)
   }
 
   teardown(): void {
+    this.stopGlassesMic()
+    for (const timer of this.storageTimers.values()) {
+      clearTimeout(timer)
+    }
+    this.storageTimers.clear()
     if (this.unsubscribe) {
       this.unsubscribe()
       this.unsubscribe = null

@@ -342,7 +342,12 @@ export class OkxDemoClient {
       }
     }
 
-    if (action === 'close_position' && req.closePct !== 50 && req.closePct !== 100) {
+    if (
+      action === 'close_position' &&
+      req.closePct !== 25 &&
+      req.closePct !== 50 &&
+      req.closePct !== 100
+    ) {
       return {
         status: 400,
         body: {
@@ -351,7 +356,7 @@ export class OkxDemoClient {
           action,
           symbol,
           error: 'INVALID_CLOSE_PCT',
-          message: 'closePct must be 50 or 100.',
+          message: 'closePct must be 25, 50, or 100.',
         },
       }
     }
@@ -525,7 +530,7 @@ export class OkxDemoClient {
   private async executeClosePosition(
     instId: string,
     symbol: string,
-    closePct: 50 | 100,
+    closePct: 25 | 50 | 100,
   ): Promise<{ status: number; body: TradeExecuteResponse }> {
     const currentSession = await this.getSession()
     const position = currentSession.positions.find(p => p.instId === instId)
@@ -571,12 +576,12 @@ export class OkxDemoClient {
       }
     }
 
-    // 50% partial close via reduce-only market order aligned to live lotSz
+    // Partial close (25% or 50%) via reduce-only market order aligned to live lotSz
     const spec = await this.okxPublic.fetchInstrumentSpec(instId)
-    const halfContracts = position.contracts * 0.5
+    const partialContracts = position.contracts * (closePct / 100)
     const sz = spec
-      ? formatToStep(Math.max(spec.minSz, halfContracts), spec.lotSz, spec.lotSzStr, 'floor')
-      : halfContracts.toFixed(2)
+      ? formatToStep(Math.max(spec.minSz, partialContracts), spec.lotSz, spec.lotSzStr, 'floor')
+      : partialContracts.toFixed(2)
 
     const body: Record<string, unknown> = {
       instId,
@@ -608,7 +613,7 @@ export class OkxDemoClient {
         ordId: first.ordId,
         executedContracts: sz,
         estimatedPrice: position.markPrice,
-        message: `CLOSED 50% ${symbol} #${first.ordId ?? 'OKX'}`,
+        message: `CLOSED ${closePct}% ${symbol} #${first.ordId ?? 'OKX'}`,
         session,
       },
     }

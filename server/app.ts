@@ -2,11 +2,18 @@ import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { Hono } from 'hono'
-import type { LanguageCode, TradeExecuteRequest } from '../src/shared/types.ts'
+import type {
+  CreateAlertRequest,
+  LanguageCode,
+  TradeExecuteRequest,
+  VoiceIntentRequest,
+} from '../src/shared/types.ts'
+import { AlertsStore } from './alerts-store.ts'
 import { loadServerConfig, type ServerConfig } from './config.ts'
 import { OkxDemoClient } from './okx-demo.ts'
 import { OkxPublicClient } from './okx-public.ts'
 import { RadarService } from './radar-service.ts'
+import { VoiceIntentService } from './voice-intent.ts'
 
 export interface AppDependencies {
   config?: ServerConfig
@@ -30,9 +37,11 @@ const MIME_TYPES: Record<string, string> = {
 export function createApp(deps: AppDependencies = {}): Hono {
   const config = deps.config ?? loadServerConfig()
   const okxPublic = new OkxPublicClient({ fetchFn: deps.fetchFn, now: deps.now })
+  const alertsStore = new AlertsStore({ okxPublic, now: deps.now })
   const radarService = new RadarService({
     config,
     okxPublic,
+    alertsStore,
     fetchFn: deps.fetchFn,
     now: deps.now,
   })
@@ -41,6 +50,11 @@ export function createApp(deps: AppDependencies = {}): Hono {
     okxPublic,
     fetchFn: deps.fetchFn,
     now: deps.now,
+  })
+  const voiceIntentService = new VoiceIntentService({
+    config,
+    okxPublic,
+    fetchFn: deps.fetchFn,
   })
 
   const app = new Hono()
@@ -143,6 +157,67 @@ export function createApp(deps: AppDependencies = {}): Hono {
 
     const result = await okxDemo.executeConfirmedTrade(payload)
     return c.json(result.body, result.status as 200 | 400 | 502 | 503)
+  })
+
+  app.get('/api/alerts', async c => {
+    const response = await alertsStore.listAlerts()
+    return c.json(response)
+  })
+
+  app.post('/api/alerts', async c => {
+    let payload: CreateAlertRequest
+    try {
+      payload = (await c.req.json()) as CreateAlertRequest
+    } catch {
+      return c.json({ ok: false, error: 'INVALID_JSON', message: 'Invalid JSON body.' }, 400)
+    }
+
+    const created = await alertsStore.createAlert(payload)
+    if (!created.ok) {
+      return c.json(
+        { ok: false, error: created.error, message: created.message },
+        created.status as 400 | 503,
+      )
+    }
+    return c.json({ ok: true, alert: created.alert }, 201)
+  })
+
+  app.post('/api/alerts/:id/ack', c => {
+    const alert = alertsStore.acknowledgeAlert(c.req.param('id'))
+    if (!alert) {
+      return c.json({ ok: false, error: 'NOT_FOUND', message: 'Alert not found.' }, 404)
+    }
+    return c.json({ ok: true, alert })
+  })
+
+  app.delete('/api/alerts/:id', c => {
+    const deleted = alertsStore.deleteAlert(c.req.param('id'))
+    if (!deleted) {
+      return c.json({ ok: false, error: 'NOT_FOUND', message: 'Alert not found.' }, 404)
+    }
+    return c.json({ ok: true })
+  })
+
+  app.post('/api/voice/intent', async c => {
+    let payload: VoiceIntentRequest
+    try {
+      payload = (await c.req.json()) as VoiceIntentRequest
+    } catch {
+      return c.json(
+        {
+          ok: false,
+          configured: Boolean(config.groqApiKey),
+          source: 'deterministic',
+          transcript: '',
+          error: 'INVALID_JSON',
+          message: 'Request body must be valid JSON.',
+        },
+        400,
+      )
+    }
+
+    const result = await voiceIntentService.handleVoiceIntent(payload)
+    return c.json(result.body, result.status as 200 | 400 | 422 | 502 | 503)
   })
 
   // Production static asset serving when built dist/ directory exists.

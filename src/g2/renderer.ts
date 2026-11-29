@@ -26,9 +26,6 @@ function fitLine(text: string): string {
   return pxTruncate(stripEmoji(text), LINE_BUDGET_PX)
 }
 
-/**
- * Uses U+2588 (█) and U+2592 (▒), both verified present (advW=320 / 20px) in Even G2 LVGL firmware font.
- */
 function buildSentimentBar(score: number): string {
   const filled = Math.max(0, Math.min(BAR_BLOCKS, Math.round((score / 100) * BAR_BLOCKS)))
   return `${'█'.repeat(filled)}${'▒'.repeat(BAR_BLOCKS - filled)}`
@@ -59,6 +56,64 @@ function formatFundingPct(rate: number | null): string {
   return `${sign}${pct.toFixed(3)}%`
 }
 
+function renderVoiceCaptureScreen(state: G2HudState): string {
+  const isId = state.preferences.language === 'id'
+  const lead = selectLeadToken(state)
+  const contextStr = lead
+    ? `${lead.symbol} ${formatCompactPrice(lead.price)} | DEFAULT $${state.preferences.defaultNotionalUsd}`
+    : `DEFAULT $${state.preferences.defaultNotionalUsd}`
+
+  if (state.voicePhase === 'thinking') {
+    return [
+      fitLine('VOICE INTENT · THINKING...'),
+      fitLine(isId ? 'Memproses suara via Groq Whisper + Tools...' : 'Parsing voice via Groq Whisper + Tools...'),
+      fitLine(contextStr),
+      fitLine(isId ? 'Semua aksi masuk Confirm Gate dulu' : 'All actions route to Confirm Gate first'),
+      fitLine('[2x] Cancel'),
+    ].join('\n')
+  }
+
+  return [
+    fitLine('VOICE INTENT · LISTENING...'),
+    fitLine(
+      isId
+        ? 'Ucapkan: "Long 200", "Tutup 50%", "Alert +3%"'
+        : 'Speak: "Long $200", "Close 50%", "Alert +3%"',
+    ),
+    fitLine(contextStr),
+    fitLine(isId ? 'G2 Mic Aktif (16 kHz PCM)' : 'G2 Mic Active (16 kHz PCM)'),
+    fitLine(isId ? '[LEPAS / 1x] Kirim  [2x] Batal' : '[RELEASE / 1x] Send  [2x] Cancel'),
+  ].join('\n')
+}
+
+function renderAlertInterruptScreen(state: G2HudState): string {
+  const isId = state.preferences.language === 'id'
+  const alert = state.activeAlert
+  if (!alert) {
+    return fitLine('ALERT · CLEARED')
+  }
+
+  const triggerPx = formatCompactPrice(alert.triggeredPrice ?? alert.currentPrice ?? alert.baselinePrice)
+  const targetDesc =
+    alert.condition === 'above' && alert.upperTargetPrice !== null
+      ? `(> ${formatCompactPrice(alert.upperTargetPrice)})`
+      : alert.condition === 'below' && alert.lowerTargetPrice !== null
+        ? `(< ${formatCompactPrice(alert.lowerTargetPrice)})`
+        : `(+/-${alert.movePct ?? 3}% from ${formatCompactPrice(alert.baselinePrice)})`
+
+  return [
+    fitLine(`ALERT HIT · ${alert.symbol} ${triggerPx} ${targetDesc}`),
+    fitLine(
+      isId
+        ? `Harga live OKX menembus target ${alert.symbol}`
+        : `Live OKX price crossed your ${alert.symbol} trigger`,
+    ),
+    fitLine(`PAIR: ${alert.instId} | LIVE OKX SWAP`),
+    fitLine(isId ? '1x Tap untuk langsung buka Quick Actions' : '1x Tap jumps straight to Quick Actions'),
+    fitLine(isId ? '[1x] TINDAK  [2x] TUTUP' : '[1x] ACT  [2x] DISMISS'),
+  ].join('\n')
+}
+
 function renderQuickActionsScreen(state: G2HudState): string {
   const isId = state.preferences.language === 'id'
   const lead = selectLeadToken(state)
@@ -80,7 +135,7 @@ function renderQuickActionsScreen(state: G2HudState): string {
   const line4 =
     state.noticeLine ??
     (isId
-      ? 'OKX V5 Demo · Semua order melewati Confirm Gate'
+      ? 'OKX V5 Demo · Semua aksi melewati Confirm Gate'
       : 'OKX V5 Demo · All writes pass through Confirm Gate')
   const line5 = isId
     ? '[GESER] Pilih  [1x] Buka  [2x] Kembali'
@@ -92,24 +147,39 @@ function renderQuickActionsScreen(state: G2HudState): string {
 function renderConfirmGateScreen(state: G2HudState): string {
   const isId = state.preferences.language === 'id'
   const proposal = state.pendingProposal
+  const isAlert = proposal?.action === 'set_alert'
 
-  const line1 = 'CONFIRM GATE · DEMO ONLY · NOT ADVICE'
+  const line1 = isAlert
+    ? 'CONFIRM GATE · LIVE PRICE ALERT'
+    : 'CONFIRM GATE · DEMO ONLY · NOT ADVICE'
   const line2 = proposal ? proposal.summaryLine : 'NO PENDING ACTION'
 
   let line3 = proposal ? proposal.detailLine : ''
-  let line4 = isId ? 'Menunggu konfirmasi 1x Tap' : 'Awaiting explicit 1x Tap approval'
+  let line4 = proposal?.transcript
+    ? `HEARD: "${proposal.transcript}"`
+    : isId
+      ? 'Menunggu konfirmasi 1x Tap'
+      : 'Awaiting explicit 1x Tap approval'
   let line5 = isId ? '[1x] KONFIRMASI  [2x] BATAL' : '[1x] CONFIRM  [2x] CANCEL'
 
   if (state.confirmStatus === 'executing') {
-    line4 = isId ? 'Mengirim order ke OKX V5 Demo...' : 'Submitting to OKX V5 Demo...'
+    line4 = isAlert
+      ? 'Arming live OKX Price Alert...'
+      : isId
+        ? 'Mengirim order ke OKX V5 Demo...'
+        : 'Submitting to OKX V5 Demo...'
     line5 = 'PLEASE WAIT...'
   } else if (state.confirmStatus === 'done') {
-    line3 = state.confirmReceipt ?? 'FILLED ON OKX DEMO'
-    line4 = isId ? 'Tercatat di OKX Demo Order History' : 'Recorded in OKX Demo Order History'
-    line5 = isId ? '[1x/2x] KE SESSION' : '[1x/2x] TRADING SESSION'
+    line3 = state.confirmReceipt ?? (isAlert ? 'PRICE ALERT ARMED' : 'FILLED ON OKX DEMO')
+    line4 = isAlert
+      ? 'Monitoring live OKX SWAP prices'
+      : isId
+        ? 'Tercatat di OKX Demo Order History'
+        : 'Recorded in OKX Demo Order History'
+    line5 = isAlert ? '[1x/2x] BACK' : isId ? '[1x/2x] KE SESSION' : '[1x/2x] TRADING SESSION'
   } else if (state.confirmStatus === 'error') {
     line3 = `ERR: ${state.confirmReceipt ?? 'Execution failed'}`
-    line4 = isId ? 'Order dibatalkan · Zero mock fill' : 'Order not filled · Zero mock fill'
+    line4 = isId ? 'Aksi dibatalkan · Zero mock fill' : 'Action not filled · Zero mock fill'
     line5 = isId ? '[1x/2x] KEMBALI' : '[1x/2x] BACK'
   }
 
@@ -153,7 +223,7 @@ function renderTradingSessionScreen(state: G2HudState): string {
           ? `AVAIL $${session.account.availableUsd.toFixed(2)} USDT`
           : 'OKX V5 Demo Connected',
       ),
-      fitLine(isId ? 'Buka posisi via Quick Actions' : 'Open a demo trade from Quick Actions'),
+      fitLine(isId ? 'Buka posisi via Quick Actions / Suara' : 'Open via Quick Actions or Hold Voice'),
       fitLine(isId ? '[2x] Kembali ke Radar' : '[2x] Back to Radar'),
     ].join('\n')
   }
@@ -189,6 +259,12 @@ function renderTradingSessionScreen(state: G2HudState): string {
  * Renders the active 576x288 G2 HUD screen (strictly <= 5 single lines, zero emoji).
  */
 export function renderRadarHud(state: G2HudState): string {
+  if (state.screen === 'voice-capture') {
+    return renderVoiceCaptureScreen(state)
+  }
+  if (state.screen === 'alert-interrupt') {
+    return renderAlertInterruptScreen(state)
+  }
   if (state.screen === 'quick-actions') {
     return renderQuickActionsScreen(state)
   }
@@ -254,10 +330,10 @@ export function renderRadarHud(state: G2HudState): string {
   const line2 = tokenChips.join(' | ')
 
   const line3 = `24H ${formatSignedPct(active.avgChange24hPct)} | FUND ${formatFundingPct(active.avgFundingRate)} | $${state.preferences.defaultNotionalUsd} OKX`
-  const line4 = `DRV: ${active.driver}`
+  const line4 = state.noticeLine ?? `DRV: ${active.driver}`
   const line5 = isId
-    ? '[GESER] Narasi  [1x] Aksi Cepat  [2x] Keluar'
-    : '[SWIPE] Narrative  [1x] Quick Actions  [2x] Exit'
+    ? '[GESER] Narasi [1x] Aksi [TAHAN] Suara [2x] Keluar'
+    : '[SWIPE] Radar [1x] Act [HOLD] Voice [2x] Exit'
 
   return [fitLine(line1), fitLine(line2), fitLine(line3), fitLine(line4), fitLine(line5)].join('\n')
 }

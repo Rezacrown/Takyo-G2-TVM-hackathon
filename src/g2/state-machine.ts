@@ -1,7 +1,9 @@
 import type {
+  CreateAlertRequest,
   DemoPosition,
   NarrativeId,
   NarrativeSnapshot,
+  PriceAlert,
   RadarResponse,
   SessionResponse,
   TokenQuote,
@@ -9,14 +11,32 @@ import type {
   TradeExecuteResponse,
   TradeProposal,
   TraderPreferences,
+  VoiceIntentResponse,
 } from '../shared/types.ts'
 import type { HudGesture } from './events.ts'
 
-export type HudScreen = 'narrative-radar' | 'quick-actions' | 'confirm-gate' | 'trading-session'
+export type HudScreen =
+  | 'narrative-radar'
+  | 'quick-actions'
+  | 'confirm-gate'
+  | 'trading-session'
+  | 'voice-capture'
+  | 'alert-interrupt'
 
-export type HudEffect = 'none' | 'render' | 'shutdown' | 'teardown' | 'execute-trade'
+export type HudEffect =
+  | 'none'
+  | 'render'
+  | 'shutdown'
+  | 'teardown'
+  | 'execute-trade'
+  | 'create-alert'
+  | 'ack-alert'
+  | 'start-mic'
+  | 'stop-mic-submit'
+  | 'stop-mic-cancel'
 
 export type ConfirmStatus = 'pending' | 'executing' | 'done' | 'error'
+export type VoicePhase = 'listening' | 'thinking'
 
 export type HudLastGesture =
   | 'ready'
@@ -26,6 +46,8 @@ export type HudLastGesture =
   | '2x-exit'
   | '2x-back'
   | 'hold-voice'
+  | 'release-voice'
+  | 'alert-hit'
   | 'focus'
   | 'exit'
 
@@ -37,6 +59,7 @@ export interface G2HudState {
   session: SessionResponse | null
   activePinnedIndex: number
   activeTokenIndex: number
+  overrideLeadSymbol: string | null
   quickActionIndex: number
   sessionPositionIndex: number
   sessionActionOpen: boolean
@@ -45,6 +68,11 @@ export interface G2HudState {
   confirmReturnScreen: 'narrative-radar' | 'trading-session'
   confirmStatus: ConfirmStatus
   confirmReceipt: string | null
+  voicePhase: VoicePhase
+  voiceReturnScreen: 'narrative-radar' | 'trading-session'
+  activeAlert: PriceAlert | null
+  alertReturnScreen: 'narrative-radar' | 'trading-session'
+  dismissedAlertIds: string[]
   noticeLine: string | null
   lastGesture: HudLastGesture
 }
@@ -53,12 +81,15 @@ export interface HudTransition {
   state: G2HudState
   effect: HudEffect
   executeRequest?: TradeExecuteRequest
+  alertRequest?: CreateAlertRequest
+  ackAlertId?: string
 }
 
 export const QUICK_ACTION_COUNT = 4
 export const POSITION_ACTION_COUNT = 3
 export const DEFAULT_STOP_LOSS_PCT = 3
 export const DEFAULT_ADD_MARGIN_USD = 500
+export const DEFAULT_ALERT_MOVE_PCT = 3
 
 export function createInitialHudState(preferences: TraderPreferences): G2HudState {
   return {
@@ -69,6 +100,7 @@ export function createInitialHudState(preferences: TraderPreferences): G2HudStat
     session: null,
     activePinnedIndex: 0,
     activeTokenIndex: 0,
+    overrideLeadSymbol: null,
     quickActionIndex: 0,
     sessionPositionIndex: 0,
     sessionActionOpen: false,
@@ -77,6 +109,11 @@ export function createInitialHudState(preferences: TraderPreferences): G2HudStat
     confirmReturnScreen: 'narrative-radar',
     confirmStatus: 'pending',
     confirmReceipt: null,
+    voicePhase: 'listening',
+    voiceReturnScreen: 'narrative-radar',
+    activeAlert: null,
+    alertReturnScreen: 'narrative-radar',
+    dismissedAlertIds: [],
     noticeLine: null,
     lastGesture: 'ready',
   }
@@ -115,6 +152,12 @@ export function selectVisibleTokens(state: G2HudState, narrative: NarrativeSnaps
 }
 
 export function selectLeadToken(state: G2HudState): TokenQuote | null {
+  if (state.overrideLeadSymbol && state.radar) {
+    for (const narrative of state.radar.narratives) {
+      const found = narrative.tokens.find(t => t.symbol === state.overrideLeadSymbol)
+      if (found) return found
+    }
+  }
   const active = selectActiveNarrative(state)
   if (!active) return null
   const visible = selectVisibleTokens(state, active)
@@ -136,11 +179,43 @@ export function updateHudRadar(
 ): G2HudState {
   const pinnedCount = Math.max(1, state.preferences.pinnedNarrativeIds.length)
   const clampedPinnedIndex = Math.min(state.activePinnedIndex, pinnedCount - 1)
-  return {
+  const next: G2HudState = {
     ...state,
     radar,
     radarError,
     activePinnedIndex: Math.max(0, clampedPinnedIndex),
+  }
+
+  if (radar?.triggeredAlerts && radar.triggeredAlerts.length > 0) {
+    return applyTriggeredAlerts(next, radar.triggeredAlerts)
+  }
+  return next
+}
+
+export function applyTriggeredAlerts(state: G2HudState, alerts: readonly PriceAlert[]): G2HudState {
+  // Never interrupt an active executing Confirm Gate or live Voice Capture.
+  if (
+    state.screen === 'voice-capture' ||
+    (state.screen === 'confirm-gate' && state.confirmStatus === 'executing') ||
+    state.screen === 'alert-interrupt'
+  ) {
+    return state
+  }
+
+  const nextAlert = alerts.find(
+    a => a.status === 'triggered' && !state.dismissedAlertIds.includes(a.id),
+  )
+  if (!nextAlert) return state
+
+  const returnScreen: 'narrative-radar' | 'trading-session' =
+    state.screen === 'trading-session' ? 'trading-session' : 'narrative-radar'
+
+  return {
+    ...state,
+    screen: 'alert-interrupt',
+    activeAlert: nextAlert,
+    alertReturnScreen: returnScreen,
+    lastGesture: 'alert-hit',
   }
 }
 
@@ -181,6 +256,7 @@ export function focusPinnedNarrative(state: G2HudState, narrativeId: NarrativeId
     screen: 'narrative-radar',
     activePinnedIndex: index,
     activeTokenIndex: 0,
+    overrideLeadSymbol: null,
     noticeLine: null,
     lastGesture: 'focus',
   }
@@ -216,6 +292,71 @@ export function applyTradeReceipt(
   }
 }
 
+export function applyAlertReceipt(
+  state: G2HudState,
+  result: { ok: boolean; message: string },
+): G2HudState {
+  return {
+    ...state,
+    confirmStatus: result.ok ? 'done' : 'error',
+    confirmReceipt: result.message,
+  }
+}
+
+export function applyVoiceIntent(state: G2HudState, intent: VoiceIntentResponse): G2HudState {
+  const returnScreen = state.voiceReturnScreen
+
+  if (!intent.ok) {
+    return {
+      ...state,
+      screen: returnScreen,
+      noticeLine: intent.message,
+    }
+  }
+
+  if (intent.switchView) {
+    if (intent.switchView.view === 'session') {
+      return {
+        ...state,
+        screen: 'trading-session',
+        sessionPositionIndex: 0,
+        sessionActionOpen: false,
+        noticeLine: null,
+      }
+    }
+    if (intent.switchView.view === 'narrative' && intent.switchView.narrativeId) {
+      const idx = state.preferences.pinnedNarrativeIds.indexOf(intent.switchView.narrativeId)
+      return {
+        ...state,
+        screen: 'narrative-radar',
+        activePinnedIndex: idx >= 0 ? idx : state.activePinnedIndex,
+        overrideLeadSymbol: null,
+        noticeLine: null,
+      }
+    }
+    return {
+      ...state,
+      screen: 'narrative-radar',
+      overrideLeadSymbol: null,
+      noticeLine: null,
+    }
+  }
+
+  if (intent.proposal) {
+    return openConfirmGate(state, intent.proposal, returnScreen)
+  }
+
+  return {
+    ...state,
+    screen: returnScreen,
+    noticeLine: intent.message,
+  }
+}
+
+function fmtCompact(p: number): string {
+  return p >= 100 ? `$${p.toFixed(2)}` : p >= 1 ? `$${p.toFixed(3)}` : `$${p.toFixed(4)}`
+}
+
 export function buildOpenOrderProposal(
   token: TokenQuote,
   side: 'long' | 'short',
@@ -225,8 +366,6 @@ export function buildOpenOrderProposal(
     side === 'long'
       ? token.price * (1 - DEFAULT_STOP_LOSS_PCT / 100)
       : token.price * (1 + DEFAULT_STOP_LOSS_PCT / 100)
-  const fmtPrice = (p: number) =>
-    p >= 100 ? `$${p.toFixed(2)}` : p >= 1 ? `$${p.toFixed(3)}` : `$${p.toFixed(4)}`
   return {
     action: 'open_order',
     symbol: token.symbol,
@@ -235,7 +374,19 @@ export function buildOpenOrderProposal(
     stopLossPct: DEFAULT_STOP_LOSS_PCT,
     estimatedPrice: token.price,
     summaryLine: `${side.toUpperCase()} ${token.symbol} $${notionalUsd} · ISOLATED MKT`,
-    detailLine: `EST ${fmtPrice(token.price)} | AUTO SL ${DEFAULT_STOP_LOSS_PCT}% (${fmtPrice(slPrice)})`,
+    detailLine: `EST ${fmtCompact(token.price)} | AUTO SL ${DEFAULT_STOP_LOSS_PCT}% (${fmtCompact(slPrice)})`,
+  }
+}
+
+export function buildMoveAlertProposal(token: TokenQuote, movePct = DEFAULT_ALERT_MOVE_PCT): TradeProposal {
+  return {
+    action: 'set_alert',
+    symbol: token.symbol,
+    alertCondition: 'move_pct',
+    alertMovePct: movePct,
+    estimatedPrice: token.price,
+    summaryLine: `SET ALERT ${token.symbol} +/-${movePct}%`,
+    detailLine: `LIVE ${fmtCompact(token.price)} | G2 INTERRUPT`,
   }
 }
 
@@ -273,7 +424,7 @@ export function buildPositionActionProposal(
   }
 }
 
-function proposalToExecuteRequest(proposal: TradeProposal): TradeExecuteRequest {
+function proposalToExecuteRequest(proposal: TradeProposal): TradeExecuteRequest | null {
   if (proposal.action === 'open_order') {
     return {
       confirmed: true,
@@ -292,11 +443,31 @@ function proposalToExecuteRequest(proposal: TradeProposal): TradeExecuteRequest 
       closePct: proposal.closePct,
     }
   }
+  if (proposal.action === 'add_margin') {
+    return {
+      confirmed: true,
+      action: 'add_margin',
+      symbol: proposal.symbol,
+      amountUsd: proposal.amountUsd,
+    }
+  }
+  return null
+}
+
+function proposalToAlertRequest(proposal: TradeProposal): CreateAlertRequest | null {
+  if (proposal.action !== 'set_alert') return null
+  const condition = proposal.alertCondition ?? 'move_pct'
+  if (condition === 'move_pct') {
+    return {
+      symbol: proposal.symbol,
+      condition,
+      movePct: proposal.alertMovePct ?? DEFAULT_ALERT_MOVE_PCT,
+    }
+  }
   return {
-    confirmed: true,
-    action: 'add_margin',
     symbol: proposal.symbol,
-    amountUsd: proposal.amountUsd,
+    condition,
+    targetPrice: proposal.alertTargetPrice,
   }
 }
 
@@ -312,17 +483,100 @@ export function reduceHudEvent(state: G2HudState, gesture: HudGesture): HudTrans
     }
   }
 
-  if (gesture === 'long-press') {
+  // VOICE HOLD-TO-SPEAK (works from Radar, Quick Actions, or Trading Session)
+  if (
+    gesture === 'long-press' &&
+    state.screen !== 'voice-capture' &&
+    !(state.screen === 'confirm-gate' && state.confirmStatus === 'executing')
+  ) {
+    const returnScreen: 'narrative-radar' | 'trading-session' =
+      state.screen === 'trading-session' ? 'trading-session' : 'narrative-radar'
     return {
-      state: { ...state, lastGesture: 'hold-voice' },
-      effect: 'render',
+      state: {
+        ...state,
+        screen: 'voice-capture',
+        voicePhase: 'listening',
+        voiceReturnScreen: returnScreen,
+        noticeLine: null,
+        lastGesture: 'hold-voice',
+      },
+      effect: 'start-mic',
     }
+  }
+
+  if (state.screen === 'voice-capture') {
+    if (gesture === 'long-press-release' || gesture === 'tap') {
+      if (state.voicePhase === 'listening') {
+        return {
+          state: {
+            ...state,
+            voicePhase: 'thinking',
+            lastGesture: 'release-voice',
+          },
+          effect: 'stop-mic-submit',
+        }
+      }
+      return { state, effect: 'none' }
+    }
+    if (gesture === 'double-tap') {
+      return {
+        state: {
+          ...state,
+          screen: state.voiceReturnScreen,
+          voicePhase: 'listening',
+          lastGesture: '2x-back',
+        },
+        effect: 'stop-mic-cancel',
+      }
+    }
+    return { state, effect: 'none' }
+  }
+
+  // ALERT INTERRUPT BANNER (1x Tap -> Ack & Jump to Quick Actions; 2x Tap -> Ack & Dismiss)
+  if (state.screen === 'alert-interrupt' && state.activeAlert) {
+    const alertId = state.activeAlert.id
+    const alertSymbol = state.activeAlert.symbol
+    const dismissedAlertIds = state.dismissedAlertIds.includes(alertId)
+      ? state.dismissedAlertIds
+      : [...state.dismissedAlertIds, alertId]
+
+    if (gesture === 'tap') {
+      return {
+        state: {
+          ...state,
+          screen: 'quick-actions',
+          quickActionIndex: 0,
+          overrideLeadSymbol: alertSymbol,
+          activeAlert: null,
+          dismissedAlertIds,
+          noticeLine: null,
+          lastGesture: 'tap',
+        },
+        effect: 'ack-alert',
+        ackAlertId: alertId,
+      }
+    }
+
+    if (gesture === 'double-tap') {
+      return {
+        state: {
+          ...state,
+          screen: state.alertReturnScreen,
+          activeAlert: null,
+          dismissedAlertIds,
+          lastGesture: '2x-back',
+        },
+        effect: 'ack-alert',
+        ackAlertId: alertId,
+      }
+    }
+
+    return { state, effect: 'none' }
   }
 
   // 1. ROOT SCREEN: Narrative Radar
   if (state.screen === 'narrative-radar') {
     if (gesture === 'double-tap') {
-      // Mandatory Even Hub QA rule: double-tap on root screen calls shutDownPageContainer(1).
       return {
         state: { ...state, lastGesture: '2x-exit' },
         effect: 'shutdown',
@@ -336,6 +590,7 @@ export function reduceHudEvent(state: G2HudState, gesture: HudGesture): HudTrans
           ...state,
           activePinnedIndex: (state.activePinnedIndex + 1) % pinnedCount,
           activeTokenIndex: 0,
+          overrideLeadSymbol: null,
           noticeLine: null,
           lastGesture: 'swipe-down',
         },
@@ -348,6 +603,7 @@ export function reduceHudEvent(state: G2HudState, gesture: HudGesture): HudTrans
           ...state,
           activePinnedIndex: (state.activePinnedIndex - 1 + pinnedCount) % pinnedCount,
           activeTokenIndex: 0,
+          overrideLeadSymbol: null,
           noticeLine: null,
           lastGesture: 'swipe-up',
         },
@@ -360,6 +616,7 @@ export function reduceHudEvent(state: G2HudState, gesture: HudGesture): HudTrans
           ...state,
           screen: 'quick-actions',
           quickActionIndex: 0,
+          overrideLeadSymbol: null,
           noticeLine: null,
           lastGesture: 'tap',
         },
@@ -376,6 +633,7 @@ export function reduceHudEvent(state: G2HudState, gesture: HudGesture): HudTrans
         state: {
           ...state,
           screen: 'narrative-radar',
+          overrideLeadSymbol: null,
           noticeLine: null,
           lastGesture: '2x-back',
         },
@@ -426,15 +684,13 @@ export function reduceHudEvent(state: G2HudState, gesture: HudGesture): HudTrans
           effect: 'render',
         }
       }
-      if (state.quickActionIndex === 2) {
+      if (state.quickActionIndex === 2 && leadToken) {
         return {
-          state: {
-            ...state,
-            noticeLine: leadToken
-              ? `ALERT ±3% ${leadToken.symbol} · Arming connects in Price Alerts`
-              : 'Waiting for live OKX token price...',
-            lastGesture: 'tap',
-          },
+          state: openConfirmGate(
+            { ...state, lastGesture: 'tap' },
+            buildMoveAlertProposal(leadToken, DEFAULT_ALERT_MOVE_PCT),
+            'narrative-radar',
+          ),
           effect: 'render',
         }
       }
@@ -443,6 +699,7 @@ export function reduceHudEvent(state: G2HudState, gesture: HudGesture): HudTrans
           state: {
             ...state,
             screen: 'trading-session',
+            overrideLeadSymbol: null,
             sessionPositionIndex: 0,
             sessionActionOpen: false,
             sessionActionIndex: 0,
@@ -456,7 +713,7 @@ export function reduceHudEvent(state: G2HudState, gesture: HudGesture): HudTrans
     return { state, effect: 'none' }
   }
 
-  // 3. CONFIRM GATE SCREEN (Mandatory approval before ANY write executes)
+  // 3. CONFIRM GATE SCREEN (Mandatory approval before ANY trade or alert executes)
   if (state.screen === 'confirm-gate') {
     if (state.confirmStatus === 'executing') {
       return { state, effect: 'none' }
@@ -464,8 +721,11 @@ export function reduceHudEvent(state: G2HudState, gesture: HudGesture): HudTrans
 
     if (state.confirmStatus === 'done' || state.confirmStatus === 'error') {
       if (gesture === 'tap' || gesture === 'double-tap') {
+        const wasAlert = state.pendingProposal?.action === 'set_alert'
         const nextScreen: HudScreen =
-          state.confirmStatus === 'done' ? 'trading-session' : state.confirmReturnScreen
+          state.confirmStatus === 'done' && !wasAlert
+            ? 'trading-session'
+            : state.confirmReturnScreen
         return {
           state: {
             ...state,
@@ -473,6 +733,7 @@ export function reduceHudEvent(state: G2HudState, gesture: HudGesture): HudTrans
             pendingProposal: null,
             confirmStatus: 'pending',
             confirmReceipt: null,
+            overrideLeadSymbol: null,
             lastGesture: gesture === 'double-tap' ? '2x-back' : 'tap',
           },
           effect: 'render',
@@ -481,7 +742,6 @@ export function reduceHudEvent(state: G2HudState, gesture: HudGesture): HudTrans
       return { state, effect: 'none' }
     }
 
-    // confirmStatus === 'pending'
     if (gesture === 'double-tap') {
       return {
         state: {
@@ -497,15 +757,32 @@ export function reduceHudEvent(state: G2HudState, gesture: HudGesture): HudTrans
     }
 
     if (gesture === 'tap' && state.pendingProposal) {
-      return {
-        state: {
-          ...state,
-          confirmStatus: 'executing',
-          confirmReceipt: null,
-          lastGesture: 'tap',
-        },
-        effect: 'execute-trade',
-        executeRequest: proposalToExecuteRequest(state.pendingProposal),
+      const alertRequest = proposalToAlertRequest(state.pendingProposal)
+      if (alertRequest) {
+        return {
+          state: {
+            ...state,
+            confirmStatus: 'executing',
+            confirmReceipt: null,
+            lastGesture: 'tap',
+          },
+          effect: 'create-alert',
+          alertRequest,
+        }
+      }
+
+      const executeRequest = proposalToExecuteRequest(state.pendingProposal)
+      if (executeRequest) {
+        return {
+          state: {
+            ...state,
+            confirmStatus: 'executing',
+            confirmReceipt: null,
+            lastGesture: 'tap',
+          },
+          effect: 'execute-trade',
+          executeRequest,
+        }
       }
     }
 

@@ -32,6 +32,7 @@ export type HudGesture =
   | 'swipe-up'
   | 'swipe-down'
   | 'long-press'
+  | 'long-press-release'
   | 'teardown'
   | 'ignore'
 
@@ -71,6 +72,10 @@ export function classifyEvenHubEvent(event: EvenHubEventShape): HudGesture {
 
   if (types.includes(OS_EVENT.SCROLL_BOTTOM_EVENT)) {
     return 'swipe-down'
+  }
+
+  if (types.includes(OS_EVENT.LONG_PRESS_RELEASE_EVENT)) {
+    return 'long-press-release'
   }
 
   if (types.includes(OS_EVENT.LONG_PRESS_EVENT)) {

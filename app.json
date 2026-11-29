@@ -7,8 +7,12 @@
   "entrypoint": "index.html",
   "permissions": [
     {
+      "name": "g2-microphone",
+      "desc": "Captures hold-to-speak Voice Intent audio from Even G2 microphones to propose OKX Demo actions for Confirm Gate."
+    },
+    {
       "name": "network",
-      "desc": "Connects to the Takyo backend for live OKX market data, news sentiment, voice intents, and OKX Demo orders.",
+      "desc": "Connects to the Takyo backend for live OKX market data, news sentiment, voice intents, price alerts, and OKX Demo orders.",
       "whitelist": [
         "https://takyo.rezacrown.fun"
       ]

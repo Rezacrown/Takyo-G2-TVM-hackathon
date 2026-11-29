@@ -6,6 +6,7 @@ import type {
   RadarResponse,
   TokenQuote,
 } from '../src/shared/types.ts'
+import type { AlertsStore } from './alerts-store.ts'
 import { isOkxDemoConfigured, type ServerConfig } from './config.ts'
 import { OkxPublicClient } from './okx-public.ts'
 import { RssNewsClient } from './rss-feeds.ts'
@@ -20,11 +21,13 @@ export class RadarService {
   private readonly okxPublic: OkxPublicClient
   private readonly rssNews: RssNewsClient
   private readonly sentiment: SentimentEngine
+  private readonly alertsStore?: AlertsStore
   private readonly now: () => number
 
   constructor(deps: {
     config: ServerConfig
     okxPublic?: OkxPublicClient
+    alertsStore?: AlertsStore
     fetchFn?: typeof fetch
     now?: () => number
   }) {
@@ -37,6 +40,7 @@ export class RadarService {
       fetchFn: deps.fetchFn,
       now: this.now,
     })
+    this.alertsStore = deps.alertsStore
   }
 
   async getHealth(): Promise<HealthResponse> {
@@ -62,6 +66,10 @@ export class RadarService {
       this.okxPublic.fetchMarketSnapshot(),
       this.rssNews.fetchNews(),
     ])
+
+    const triggeredAlerts = this.alertsStore
+      ? this.alertsStore.evaluateAgainstQuotes(marketSnapshot.quotesBySymbol)
+      : []
 
     const inputs: NarrativeInputMetrics[] = NARRATIVE_CATALOG.map(definition => {
       const tokens: TokenQuote[] = []
@@ -128,6 +136,7 @@ export class RadarService {
       rssHealthyFeeds: rssSnapshot.healthyFeeds,
       rssFeedCount: rssSnapshot.feedCount,
       narratives,
+      triggeredAlerts,
     }
   }
 }

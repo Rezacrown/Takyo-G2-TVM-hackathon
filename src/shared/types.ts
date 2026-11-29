@@ -73,6 +73,7 @@ export interface RadarResponse {
   rssHealthyFeeds: number
   rssFeedCount: number
   narratives: NarrativeSnapshot[]
+  triggeredAlerts: PriceAlert[]
 }
 
 export interface HealthResponse {
@@ -153,7 +154,40 @@ export interface HistoryResponse {
   error?: string
 }
 
-export type TradeActionKind = 'open_order' | 'close_position' | 'add_margin'
+export type PriceAlertCondition = 'above' | 'below' | 'move_pct'
+export type PriceAlertStatus = 'armed' | 'triggered' | 'acknowledged'
+
+export interface PriceAlert {
+  id: string
+  symbol: string
+  instId: string
+  condition: PriceAlertCondition
+  targetPrice: number | null
+  movePct: number | null
+  baselinePrice: number
+  upperTargetPrice: number | null
+  lowerTargetPrice: number | null
+  currentPrice: number | null
+  distancePct: number | null
+  status: PriceAlertStatus
+  createdAt: string
+  triggeredAt: string | null
+  triggeredPrice: number | null
+}
+
+export interface CreateAlertRequest {
+  symbol: string
+  condition: PriceAlertCondition
+  targetPrice?: number
+  movePct?: number
+}
+
+export interface AlertsResponse {
+  updatedAt: string
+  alerts: PriceAlert[]
+}
+
+export type TradeActionKind = 'open_order' | 'close_position' | 'add_margin' | 'set_alert'
 
 export interface TradeProposal {
   action: TradeActionKind
@@ -161,21 +195,25 @@ export interface TradeProposal {
   side?: 'long' | 'short'
   notionalUsd?: number
   stopLossPct?: number
-  closePct?: 50 | 100
+  closePct?: 25 | 50 | 100
   amountUsd?: number
+  alertCondition?: PriceAlertCondition
+  alertTargetPrice?: number
+  alertMovePct?: number
   estimatedPrice?: number
+  transcript?: string
   summaryLine: string
   detailLine: string
 }
 
 export interface TradeExecuteRequest {
   confirmed: boolean
-  action: TradeActionKind
+  action: 'open_order' | 'close_position' | 'add_margin'
   symbol: string
   side?: 'long' | 'short'
   notionalUsd?: number
   stopLossPct?: number
-  closePct?: 50 | 100
+  closePct?: 25 | 50 | 100
   amountUsd?: number
 }
 
@@ -191,4 +229,41 @@ export interface TradeExecuteResponse {
   message: string
   error?: string
   session?: SessionResponse
+}
+
+export type VoiceIntentToolName =
+  | 'propose_open_order'
+  | 'propose_close_position'
+  | 'propose_add_margin'
+  | 'propose_price_alert'
+  | 'switch_g2_view'
+
+export interface VoiceIntentContext {
+  activeNarrativeId?: NarrativeId
+  activeSymbol?: string
+  openPositions?: Array<{ symbol: string; side: 'long' | 'short'; notionalUsd: number }>
+  defaultNotionalUsd?: number
+  language?: LanguageCode
+}
+
+export interface VoiceIntentRequest {
+  text?: string
+  audioBase64?: string
+  audioFormat?: 'pcm16' | 'webm' | 'wav'
+  context?: VoiceIntentContext
+}
+
+export interface VoiceIntentResponse {
+  ok: boolean
+  configured: boolean
+  source: 'groq' | 'deterministic'
+  transcript: string
+  tool?: VoiceIntentToolName
+  proposal?: TradeProposal
+  switchView?: {
+    view: 'radar' | 'session' | 'narrative'
+    narrativeId?: NarrativeId
+  }
+  message: string
+  error?: string
 }

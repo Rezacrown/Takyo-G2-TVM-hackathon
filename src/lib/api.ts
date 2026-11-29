@@ -1,11 +1,16 @@
 import type {
+  AlertsResponse,
+  CreateAlertRequest,
   HealthResponse,
   HistoryResponse,
   LanguageCode,
+  PriceAlert,
   RadarResponse,
   SessionResponse,
   TradeExecuteRequest,
   TradeExecuteResponse,
+  VoiceIntentRequest,
+  VoiceIntentResponse,
 } from '../shared/types.ts'
 
 export const PRODUCTION_BACKEND_ORIGIN = 'https://takyo.rezacrown.fun'
@@ -118,6 +123,91 @@ export async function executeConfirmedTrade(
       action: payload.action,
       symbol: payload.symbol,
       message: error instanceof Error ? error.message : 'Network error reaching Takyo backend',
+    }
+  }
+}
+
+export async function fetchAlerts(signal?: AbortSignal): Promise<AlertsResponse> {
+  const baseUrl = resolveApiBaseUrl()
+  const res = await fetch(`${baseUrl}/api/alerts`, {
+    headers: { accept: 'application/json' },
+    signal,
+  })
+  if (!res.ok) {
+    throw new Error(`Alerts sync failed (HTTP ${res.status})`)
+  }
+  return (await res.json()) as AlertsResponse
+}
+
+export async function createAlert(
+  payload: CreateAlertRequest,
+): Promise<{ ok: boolean; alert?: PriceAlert; message?: string }> {
+  const baseUrl = resolveApiBaseUrl()
+  try {
+    const res = await fetch(`${baseUrl}/api/alerts`, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    })
+    return (await res.json()) as { ok: boolean; alert?: PriceAlert; message?: string }
+  } catch (error) {
+    return {
+      ok: false,
+      message: error instanceof Error ? error.message : 'Network error creating alert',
+    }
+  }
+}
+
+export async function acknowledgeAlert(id: string): Promise<boolean> {
+  const baseUrl = resolveApiBaseUrl()
+  try {
+    const res = await fetch(`${baseUrl}/api/alerts/${encodeURIComponent(id)}/ack`, {
+      method: 'POST',
+      headers: { accept: 'application/json' },
+    })
+    return res.ok
+  } catch {
+    return false
+  }
+}
+
+export async function deleteAlert(id: string): Promise<boolean> {
+  const baseUrl = resolveApiBaseUrl()
+  try {
+    const res = await fetch(`${baseUrl}/api/alerts/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers: { accept: 'application/json' },
+    })
+    return res.ok
+  } catch {
+    return false
+  }
+}
+
+export async function submitVoiceIntent(
+  payload: VoiceIntentRequest,
+): Promise<VoiceIntentResponse> {
+  const baseUrl = resolveApiBaseUrl()
+  try {
+    const res = await fetch(`${baseUrl}/api/voice/intent`, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    })
+    return (await res.json()) as VoiceIntentResponse
+  } catch (error) {
+    return {
+      ok: false,
+      configured: false,
+      source: 'deterministic',
+      transcript: payload.text ?? '',
+      message: error instanceof Error ? error.message : 'Network error submitting voice intent',
     }
   }
 }

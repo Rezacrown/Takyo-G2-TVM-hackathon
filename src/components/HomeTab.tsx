@@ -22,6 +22,7 @@ import type {
   TraderPreferences,
 } from '../shared/types.ts'
 import { G2LensMirror } from './G2LensMirror.tsx'
+import { VoiceBar } from './VoiceBar.tsx'
 import { Badge } from './ui/badge.tsx'
 import { Button } from './ui/button.tsx'
 import { Card } from './ui/card.tsx'
@@ -30,9 +31,11 @@ export interface HomeTabProps {
   radar: RadarResponse | null
   session: SessionResponse | null
   loading: boolean
+  voiceBusy: boolean
   error: string | null
   preferences: TraderPreferences
   activeNarrative: NarrativeSnapshot | null
+  activeSymbol?: string
   activePinnedIndex: number
   screen: HudScreen
   confirmStatus: ConfirmStatus
@@ -41,6 +44,9 @@ export interface HomeTabProps {
   connectionStatus: G2ConnectionStatus
   connectionDetail: string
   onSimulateGesture: (gesture: HudGesture) => void
+  onSubmitVoiceText: (text: string) => void
+  onSubmitVoiceAudio: (audioBase64: string, format: 'webm') => void
+  onVoiceError: (message: string) => void
   onFocusOnG2: (narrativeId: NarrativeId) => void
   onOpenMarket: () => void
   onOpenTrade: () => void
@@ -51,9 +57,11 @@ export function HomeTab({
   radar,
   session,
   loading,
+  voiceBusy,
   error,
   preferences,
   activeNarrative,
+  activeSymbol,
   activePinnedIndex,
   screen,
   confirmStatus,
@@ -62,6 +70,9 @@ export function HomeTab({
   connectionStatus,
   connectionDetail,
   onSimulateGesture,
+  onSubmitVoiceText,
+  onSubmitVoiceAudio,
+  onVoiceError,
   onFocusOnG2,
   onOpenMarket,
   onOpenTrade,
@@ -183,6 +194,16 @@ export function HomeTab({
         activeIndex={activePinnedIndex}
         showControls
         onSimulateGesture={onSimulateGesture}
+      />
+
+      {/* Hold-to-Speak Mic + Quick Voice Intent Bar -> Confirm Gate */}
+      <VoiceBar
+        language={preferences.language}
+        activeSymbol={activeSymbol}
+        busy={voiceBusy}
+        onSubmitText={onSubmitVoiceText}
+        onSubmitAudio={onSubmitVoiceAudio}
+        onError={onVoiceError}
       />
 
       {error && (
