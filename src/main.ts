@@ -27,7 +27,7 @@ function eventTypeOf(envelope?: { eventType?: OsEventTypeList }): OsEventTypeLis
 
 function renderMinimalHud(taps: number, lastGesture: string): string {
   return [
-    'NarraPulse · G2 Starter OK',
+    'Takyo · G2 Starter OK',
     `Taps: ${taps} | Last: ${lastGesture}`,
     '',
     '[TAP] Count  [SWIPE] Test  [2x] Exit',
