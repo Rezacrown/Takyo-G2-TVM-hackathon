@@ -29,7 +29,7 @@ Active crypto traders constantly bounce across news feeds, sector heatmaps, fund
 ### 2. Companion WebView (`shadcn` `neutral` Theme, Unified `430px` Mobile Shell)
 Consistent centered mobile-width shell across both Even App WebView and desktop browsers, with 5 bottom pill tabs:
 - **Home:** Jet-black `2:1` **Live G2 Lens Mirror** with interactive gesture simulator controls (`Up`, `Down`, `1x Tap`, `2x Tap`), Hold-to-Speak / text **VoiceBar**, and live Pinned Narratives snapshot.
-- **Market:** Curate 1–5 **Pinned Narratives** and per-token G2 visibility toggles across all 8 sectors (31 live OKX symbols incl. `GRAM`), read localized EN/ID Narrative descriptions, compare **Narrative Sentiment** vs **News Sentiment**, and expand live RSS headlines with per-article sentiment badges.
+- **Market:** Curate 1–5 **Pinned Narratives** and per-token G2 visibility toggles across all 8 sectors (32 live OKX Demo SWAP symbols incl. `GRAM`), read localized EN/ID Narrative descriptions, compare **Narrative Sentiment** vs **News Sentiment**, and expand live RSS headlines with per-article sentiment badges.
 - **Trade:** Live OKX V5 Demo account equity, open positions with `Close 50%` / `Close 100%` / `+$500 Margin` triggers (routed to Confirm Gate), and full **Live Price Alerts** manager (`±%`, `>`, `<`, distance %, acknowledge/delete).
 - **History:** Real OKX V5 Demo Order History (`orders-history-archive`) with honest setup status when Demo keys are unset.
 - **Settings:** `English` / `Bahasa Indonesia` language selector, preset (`$100`/`$250`/`$500`) + **Custom USD** quick-order notional (`$10`–`TAKYO_MAX_ORDER_USD`), and live service health/safety status.

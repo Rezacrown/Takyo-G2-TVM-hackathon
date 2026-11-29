@@ -260,7 +260,7 @@ export class OkxPublicClient {
       if (cached) return cached.price
     }
 
-    const snapshot = await this.fetchMarketSnapshot([upper])
+    const snapshot = await this.fetchMarketSnapshot(ALL_CATALOG_SYMBOLS)
     return snapshot.quotesBySymbol.get(upper)?.price ?? null
   }
 
@@ -269,7 +269,10 @@ export class OkxPublicClient {
     const timer = setTimeout(() => controller.abort(), timeoutMs)
     try {
       return await this.fetchFn(url, {
-        headers: { accept: 'application/json' },
+        headers: {
+          accept: 'application/json',
+          'x-simulated-trading': '1',
+        },
         signal: controller.signal,
       })
     } finally {

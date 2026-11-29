@@ -133,7 +133,7 @@ describe('Backend HTTP Seam — Price Alerts (#5) & Voice Intent (#4)', () => {
       if (url.includes('/api/v5/market/tickers')) {
         const data = ALL_CATALOG_SYMBOLS.map(symbol => ({
           instId: toOkxSwapInstId(symbol),
-          last: symbol === 'TAO' ? '180.00' : '70.00',
+          last: symbol === 'NEAR' ? '3.20' : '70.00',
           open24h: '70.00',
           volCcy24h: '10000',
           ts: '1764300000000',
@@ -157,14 +157,14 @@ describe('Backend HTTP Seam — Price Alerts (#5) & Voice Intent (#4)', () => {
       fetchFn: fetchMock,
     })
 
-    // 1. Omitted coin inherits activeSymbol ('TAO'); Indonesian phrasing ("Beli 150 dolar")
+    // 1. Omitted coin inherits activeSymbol ('NEAR'); Indonesian phrasing ("Beli 150 dolar")
     const idOrder = await app.fetch(
       new Request('http://localhost/api/voice/intent', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           text: 'Beli 150 dolar stop loss 2%',
-          context: { activeSymbol: 'TAO', defaultNotionalUsd: 250, language: 'id' },
+          context: { activeSymbol: 'NEAR', defaultNotionalUsd: 250, language: 'id' },
         }),
       }),
     )
@@ -173,7 +173,7 @@ describe('Backend HTTP Seam — Price Alerts (#5) & Voice Intent (#4)', () => {
     expect(idJson.ok).toBe(true)
     expect(idJson.source).toBe('deterministic')
     expect(idJson.tool).toBe('propose_open_order')
-    expect(idJson.proposal.symbol).toBe('TAO')
+    expect(idJson.proposal.symbol).toBe('NEAR')
     expect(idJson.proposal.side).toBe('long')
     expect(idJson.proposal.notionalUsd).toBe(150)
     expect(idJson.proposal.stopLossPct).toBe(2)
@@ -185,7 +185,7 @@ describe('Backend HTTP Seam — Price Alerts (#5) & Voice Intent (#4)', () => {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           text: 'Short SOL',
-          context: { activeSymbol: 'TAO', defaultNotionalUsd: 350, language: 'en' },
+          context: { activeSymbol: 'NEAR', defaultNotionalUsd: 350, language: 'en' },
         }),
       }),
     )
@@ -215,7 +215,7 @@ describe('Backend HTTP Seam — Price Alerts (#5) & Voice Intent (#4)', () => {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           text: 'Tutup setengah posisi SOL',
-          context: { activeSymbol: 'TAO', language: 'id' },
+          context: { activeSymbol: 'NEAR', language: 'id' },
         }),
       }),
     )
@@ -230,7 +230,7 @@ describe('Backend HTTP Seam — Price Alerts (#5) & Voice Intent (#4)', () => {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           text: 'Alert GRAM above 1.25',
-          context: { activeSymbol: 'TAO', language: 'en' },
+          context: { activeSymbol: 'NEAR', language: 'en' },
         }),
       }),
     )
@@ -246,7 +246,7 @@ describe('Backend HTTP Seam — Price Alerts (#5) & Voice Intent (#4)', () => {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           text: 'Buka Trading Session',
-          context: { activeSymbol: 'TAO', language: 'id' },
+          context: { activeSymbol: 'NEAR', language: 'id' },
         }),
       }),
     )
@@ -342,7 +342,7 @@ describe('Backend HTTP Seam — Price Alerts (#5) & Voice Intent (#4)', () => {
         body: JSON.stringify({
           audioBase64: fakePcm,
           audioFormat: 'pcm16',
-          context: { activeSymbol: 'TAO', defaultNotionalUsd: 250, language: 'en' },
+          context: { activeSymbol: 'NEAR', defaultNotionalUsd: 250, language: 'en' },
         }),
       }),
     )

@@ -141,7 +141,7 @@ describe('G2 HUD State Machine & Renderer Seam', () => {
     state = updateHudRadar(state, makeSampleRadar())
     state = updateHudSession(state, makeSampleSession())
 
-    // 1x Tap on Root Narrative Radar opens Quick Actions for lead token (TAO)
+    // 1x Tap on Root Narrative Radar opens Quick Actions for lead token (NEAR)
     let step = reduceHudEvent(state, 'tap')
     state = step.state
     expect(state.screen).toBe('quick-actions')
@@ -155,7 +155,7 @@ describe('G2 HUD State Machine & Renderer Seam', () => {
     expect(state.screen).toBe('confirm-gate')
     const confirmText = renderRadarHud(state)
     expect(confirmText).toContain('DEMO ONLY')
-    expect(confirmText).toContain('TAO')
+    expect(confirmText).toContain('NEAR')
     expect(confirmText).toContain('CONFIRM')
 
     // 2x Tap on Confirm Gate cancels safely back to narrative-radar without executing
@@ -174,7 +174,7 @@ describe('G2 HUD State Machine & Renderer Seam', () => {
     expect(execStep.executeRequest).toEqual({
       confirmed: true,
       action: 'open_order',
-      symbol: 'TAO',
+      symbol: 'NEAR',
       side: 'short',
       notionalUsd: 250,
       stopLossPct: 3,
@@ -185,9 +185,9 @@ describe('G2 HUD State Machine & Renderer Seam', () => {
       ok: true,
       configured: true,
       action: 'open_order',
-      symbol: 'TAO',
+      symbol: 'NEAR',
       ordId: '55443322',
-      message: 'FILLED #55443322 · SHORT TAO ($250)',
+      message: 'FILLED #55443322 · SHORT NEAR ($250)',
     })
     expect(renderRadarHud(state)).toContain('55443322')
 
@@ -231,7 +231,16 @@ describe('G2 HUD State Machine & Renderer Seam', () => {
     expect(state.screen).toBe('narrative-radar')
   })
 
-  it('enforces 1-5 Pinned Narratives limit and reflects token visibility changes immediately on G2 HUD', () => {
+  it('enforces 1-5 Pinned Narratives limit, migrates retired symbols, and reflects token toggles on G2 HUD', () => {
+    const migrated = sanitizePreferences({
+      enabledTokensByNarrative: {
+        'ai-agents': ['TAO', 'VIRTUAL', 'FET'],
+        gaming: ['IMX', 'GALA', 'AXS'],
+      },
+    })
+    expect(migrated.enabledTokensByNarrative['ai-agents']).toEqual(['NEAR', 'KAITO', 'ACT'])
+    expect(migrated.enabledTokensByNarrative.gaming).toEqual(['IMX', 'AXS', 'SAND'])
+
     let prefs = createDefaultPreferences()
 
     const sixthAttempt = togglePinnedNarrative(prefs, 'rwa')
@@ -248,18 +257,18 @@ describe('G2 HUD State Machine & Renderer Seam', () => {
     expect(lastUnpin.changed).toBe(false)
     expect(lastUnpin.reason).toBe('min-limit')
 
-    prefs = toggleNarrativeToken(prefs, 'ai-agents', 'FET').next
-    prefs = toggleNarrativeToken(prefs, 'ai-agents', 'NEAR').next
+    prefs = toggleNarrativeToken(prefs, 'ai-agents', 'ACT').next
+    prefs = toggleNarrativeToken(prefs, 'ai-agents', 'AI16Z').next
 
     let state = createInitialHudState(prefs)
     state = updateHudRadar(state, makeSampleRadar())
     state = updateHudPreferences(state, prefs)
 
     const hudText = renderRadarHud(state)
-    expect(hudText).toContain('TAO')
-    expect(hudText).toContain('VIRTUAL')
     expect(hudText).toContain('NEAR')
-    expect(hudText).not.toContain('FET')
+    expect(hudText).toContain('KAITO')
+    expect(hudText).toContain('AI16Z')
+    expect(hudText).not.toContain('ACT')
   })
 
   it('renders every G2 screen within <= 5 pixel-fitted lines with zero emoji and honors custom USD notional', () => {

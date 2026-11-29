@@ -24,7 +24,8 @@ export function sanitizeNotionalUsd(raw: unknown, maxUsd: number = MAX_NOTIONAL_
 }
 
 /**
- * Verified 8-Narrative Live Catalog (31 OKX V5 Perpetual USDT-SWAP symbols).
+ * Verified 8-Narrative Live Catalog (32 OKX V5 Demo Perpetual USDT-SWAP symbols,
+ * every pair verified live + normal ruleType on OKX V5 Demo `x-simulated-trading: 1`).
  */
 export const NARRATIVE_CATALOG: readonly NarrativeDefinition[] = [
   {
@@ -35,8 +36,8 @@ export const NARRATIVE_CATALOG: readonly NarrativeDefinition[] = [
       en: 'Autonomous AI agent networks, decentralized compute, and on-chain intelligence protocols.',
       id: 'Jaringan agen AI otonom, komputasi terdesentralisasi, dan protokol kecerdasan on-chain.',
     },
-    symbols: ['TAO', 'VIRTUAL', 'FET', 'NEAR'],
-    keywords: ['ai', 'agent', 'bittensor', 'tao', 'virtual', 'fet', 'fetch', 'near', 'llm', 'compute', 'gpu'],
+    symbols: ['NEAR', 'KAITO', 'ACT', 'AI16Z'],
+    keywords: ['ai', 'agent', 'near', 'kaito', 'act', 'ai16z', 'llm', 'compute', 'gpu', 'bittensor', 'intelligence'],
   },
   {
     id: 'ton-l1',
@@ -54,11 +55,11 @@ export const NARRATIVE_CATALOG: readonly NarrativeDefinition[] = [
     name: 'DePIN',
     shortName: 'DEPIN',
     description: {
-      en: 'Decentralized physical infrastructure for GPU rendering, storage, indexing, and bandwidth.',
-      id: 'Infrastruktur fisik terdesentralisasi untuk rendering GPU, penyimpanan, indexing, dan bandwidth.',
+      en: 'Decentralized physical infrastructure for storage, bandwidth, GPU video rendering, and edge compute.',
+      id: 'Infrastruktur fisik terdesentralisasi untuk penyimpanan, bandwidth, rendering GPU, dan komputasi edge.',
     },
-    symbols: ['RENDER', 'FIL', 'AR', 'GRT'],
-    keywords: ['depin', 'render', 'filecoin', 'fil', 'arweave', 'graph', 'grt', 'storage', 'infrastructure', 'decentralized'],
+    symbols: ['FIL', 'GRASS', 'LPT', 'THETA'],
+    keywords: ['depin', 'filecoin', 'fil', 'grass', 'livepeer', 'lpt', 'theta', 'storage', 'bandwidth', 'infrastructure', 'decentralized'],
   },
   {
     id: 'gaming',
@@ -68,8 +69,8 @@ export const NARRATIVE_CATALOG: readonly NarrativeDefinition[] = [
       en: 'Web3 game studios, in-game asset economies, NFT gaming chains, and virtual worlds.',
       id: 'Studio game Web3, ekonomi aset dalam game, jaringan gaming NFT, dan dunia virtual.',
     },
-    symbols: ['IMX', 'GALA', 'AXS', 'SAND'],
-    keywords: ['gaming', 'gamefi', 'immutable', 'imx', 'gala', 'axie', 'axs', 'sandbox', 'sand', 'metaverse', 'nft'],
+    symbols: ['IMX', 'AXS', 'SAND', 'MAGIC'],
+    keywords: ['gaming', 'gamefi', 'immutable', 'imx', 'axie', 'axs', 'sandbox', 'sand', 'magic', 'treasure', 'metaverse', 'nft'],
   },
   {
     id: 'defi',
@@ -79,30 +80,30 @@ export const NARRATIVE_CATALOG: readonly NarrativeDefinition[] = [
       en: 'On-chain perpetual DEXs, lending markets, synthetic dollars, and liquidity protocols.',
       id: 'DEX perpetual on-chain, pasar pinjam-meminjam, dolar sintetis, dan protokol likuiditas.',
     },
-    symbols: ['HYPE', 'AAVE', 'UNI', 'ENA'],
-    keywords: ['defi', 'hyperliquid', 'hype', 'aave', 'uniswap', 'uni', 'ethena', 'ena', 'dex', 'tvl', 'yield', 'lending', 'perp'],
+    symbols: ['AAVE', 'ENA', 'CRV', 'INJ'],
+    keywords: ['defi', 'aave', 'ethena', 'ena', 'curve', 'crv', 'injective', 'inj', 'dex', 'tvl', 'yield', 'lending', 'perp'],
   },
   {
     id: 'rwa',
     name: 'RWA',
     shortName: 'RWA',
     description: {
-      en: 'Tokenized Treasuries, institutional settlement rails, and real-world asset oracles.',
-      id: 'Obligasi negara ter-tokenisasi, jalur settlement institusi, dan oracle aset dunia nyata.',
+      en: 'Tokenized Treasuries, institutional credit rails, and real-world asset oracles.',
+      id: 'Obligasi negara ter-tokenisasi, jalur kredit institusi, dan oracle aset dunia nyata.',
     },
-    symbols: ['ONDO', 'LINK', 'AVAX'],
-    keywords: ['rwa', 'tokenized', 'tokenization', 'ondo', 'chainlink', 'link', 'avalanche', 'avax', 'treasury', 'blackrock', 'real world'],
+    symbols: ['LINK', 'AVAX', 'SYRUP', 'XLM'],
+    keywords: ['rwa', 'tokenized', 'tokenization', 'chainlink', 'link', 'avalanche', 'avax', 'syrup', 'maple', 'stellar', 'xlm', 'treasury', 'blackrock', 'real world'],
   },
   {
     id: 'layer-2',
     name: 'Layer 2',
     shortName: 'LAYER 2',
     description: {
-      en: 'Ethereum scaling rollups (Optimistic & ZK) capturing L2 sequencer fees and DeFi flow.',
-      id: 'Rollup penskalaan Ethereum (Optimistic & ZK) dengan aktivitas transaksi dan DeFi L2.',
+      en: 'Ethereum scaling rollups (Optimistic & ZK) and omnichain L2 interoperability rails.',
+      id: 'Rollup penskalaan Ethereum (Optimistic & ZK) dan jalur interoperabilitas L2 omnichain.',
     },
-    symbols: ['ARB', 'OP', 'STRK', 'ZK'],
-    keywords: ['layer 2', 'l2', 'rollup', 'arbitrum', 'arb', 'optimism', 'starknet', 'strk', 'zksync', 'zk', 'ethereum', 'eth'],
+    symbols: ['ARB', 'OP', 'LINEA', 'ZRO'],
+    keywords: ['layer 2', 'l2', 'rollup', 'arbitrum', 'arb', 'optimism', 'op', 'linea', 'layerzero', 'zro', 'ethereum', 'eth'],
   },
   {
     id: 'memes',
@@ -112,8 +113,8 @@ export const NARRATIVE_CATALOG: readonly NarrativeDefinition[] = [
       en: 'High-beta retail sentiment and community memecoins tracking speculative risk appetite.',
       id: 'Memecoin komunitas ber-beta tinggi yang mencerminkan sentimen ritel dan selera risiko pasar.',
     },
-    symbols: ['DOGE', 'PEPE', 'WIF', 'PENGU'],
-    keywords: ['meme', 'memecoin', 'doge', 'dogecoin', 'pepe', 'wif', 'dogwifhat', 'pengu', 'pudgy', 'retail'],
+    symbols: ['DOGE', 'PEPE', 'SHIB', 'BOME'],
+    keywords: ['meme', 'memecoin', 'doge', 'dogecoin', 'pepe', 'shib', 'shiba', 'bome', 'retail'],
   },
 ] as const
 
@@ -187,7 +188,17 @@ export function sanitizePreferences(raw: unknown): TraderPreferences {
           (sym, idx) => typeof sym === 'string' && validSet.has(sym) && provided.indexOf(sym) === idx,
         )
         if (filtered.length > 0) {
-          enabledTokensByNarrative[narrative.id] = filtered
+          // If retired non-Demo symbols were stripped, top up smoothly with default live Demo pairs.
+          if (filtered.length < provided.length) {
+            const migrated = [...filtered]
+            for (const sym of narrative.symbols) {
+              if (migrated.length >= 3) break
+              if (!migrated.includes(sym)) migrated.push(sym)
+            }
+            enabledTokensByNarrative[narrative.id] = migrated
+          } else {
+            enabledTokensByNarrative[narrative.id] = filtered
+          }
         }
       }
     }

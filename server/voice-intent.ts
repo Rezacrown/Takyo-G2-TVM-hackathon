@@ -36,7 +36,7 @@ const VOICE_TOOLS = [
       parameters: {
         type: 'object',
         properties: {
-          symbol: { type: 'string', description: 'Ticker symbol from catalog (e.g. TAO, SOL, GRAM, BTC).' },
+          symbol: { type: 'string', description: 'Ticker symbol from catalog (e.g. NEAR, SOL, GRAM, BTC).' },
           side: { type: 'string', enum: ['long', 'short'] },
           notionalUsd: { type: 'number', description: 'Order size in USD.' },
           stopLossPct: { type: 'number', description: 'Optional stop-loss percentage (default 3).' },
@@ -153,24 +153,27 @@ export function wrapPcm16ToWav(
 const SYMBOL_ALIASES: Record<string, string> = {
   BITCOIN: 'BTC',
   SOLANA: 'SOL',
-  BITTENSOR: 'TAO',
   TON: 'GRAM',
   TONCOIN: 'GRAM',
   TELEGRAM: 'GRAM',
   DOGECOIN: 'DOGE',
+  SHIBA: 'SHIB',
   FILECOIN: 'FIL',
-  ARWEAVE: 'AR',
+  LIVEPEER: 'LPT',
   CHAINLINK: 'LINK',
   AVALANCHE: 'AVAX',
+  MAPLE: 'SYRUP',
+  STELLAR: 'XLM',
   ARBITRUM: 'ARB',
   OPTIMISM: 'OP',
-  STARKNET: 'STRK',
-  ZKSYNC: 'ZK',
-  HYPERLIQUID: 'HYPE',
-  UNISWAP: 'UNI',
+  LAYERZERO: 'ZRO',
+  CURVE: 'CRV',
+  INJECTIVE: 'INJ',
   ETHENA: 'ENA',
   IMMUTABLE: 'IMX',
+  AXIE: 'AXS',
   SANDBOX: 'SAND',
+  TREASURE: 'MAGIC',
 }
 
 function extractSymbolFromText(text: string, fallbackSymbol?: string): string | null {
@@ -246,7 +249,7 @@ export function parseDeterministicVoiceIntent(
   if (!lower) return null
 
   const fallbackSymbol =
-    context.activeSymbol ?? context.openPositions?.[0]?.symbol ?? 'TAO'
+    context.activeSymbol ?? context.openPositions?.[0]?.symbol ?? 'NEAR'
   const defaultNotional = context.defaultNotionalUsd ?? DEFAULT_NOTIONAL_USD
 
   // 1. Switch view (session / radar / narrative)

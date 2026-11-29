@@ -83,7 +83,7 @@ describe('Backend HTTP Seam', () => {
     })
   })
 
-  it('serves all 8 Narratives (31 OKX SWAP symbols including GRAM) with live RSS cache, per-feed failure tolerance, and deterministic en/id sentiment when GROQ_API_KEY is unset', async () => {
+  it('serves all 8 Narratives (32 OKX Demo SWAP symbols including GRAM) with live RSS cache, per-feed failure tolerance, and deterministic en/id sentiment when GROQ_API_KEY is unset', async () => {
     const { ALL_CATALOG_SYMBOLS, toOkxSwapInstId } = await import('../src/shared/catalog.ts')
 
     let rssFetchCount = 0
@@ -91,9 +91,9 @@ describe('Backend HTTP Seam', () => {
       const open24h = 10 + idx
       // Make AI Agents strongly bullish, Gaming bearish, others mixed
       const deltaPct =
-        ['TAO', 'VIRTUAL', 'FET', 'NEAR'].includes(symbol)
+        ['NEAR', 'KAITO', 'ACT', 'AI16Z'].includes(symbol)
           ? 0.08
-          : ['IMX', 'GALA', 'AXS', 'SAND'].includes(symbol)
+          : ['IMX', 'AXS', 'SAND', 'MAGIC'].includes(symbol)
             ? -0.06
             : 0.015
       const last = open24h * (1 + deltaPct)
@@ -125,7 +125,7 @@ describe('Backend HTTP Seam', () => {
       }
       if (url.includes('/api/v5/public/funding-rate')) {
         const instId = new URL(url).searchParams.get('instId') ?? ''
-        const fundingRate = instId.startsWith('TAO') ? '0.0004' : '0.0001'
+        const fundingRate = instId.startsWith('NEAR') ? '0.0004' : '0.0001'
         return new Response(
           JSON.stringify({ code: '0', msg: '', data: [{ instId, fundingRate }] }),
           { status: 200, headers: { 'content-type': 'application/json' } },
@@ -134,7 +134,7 @@ describe('Backend HTTP Seam', () => {
       if (url.includes('coindesk.com')) {
         rssFetchCount += 1
         return new Response(
-          sampleRss('Bittensor TAO and AI agent tokens surge on decentralized compute demand', 'https://coindesk.com/ai-surge'),
+          sampleRss('NEAR and AI agent tokens surge on decentralized compute demand', 'https://coindesk.com/ai-surge'),
           { status: 200, headers: { 'content-type': 'application/xml' } },
         )
       }
@@ -153,7 +153,7 @@ describe('Backend HTTP Seam', () => {
       if (url.includes('cryptoslate.com')) {
         rssFetchCount += 1
         return new Response(
-          sampleRss('Gaming tokens IMX and GALA slip amid broader NFT outflow', 'https://cryptoslate.com/gaming-slip'),
+          sampleRss('Gaming tokens IMX and AXS slip amid broader NFT outflow', 'https://cryptoslate.com/gaming-slip'),
           { status: 200, headers: { 'content-type': 'application/xml' } },
         )
       }
@@ -181,7 +181,7 @@ describe('Backend HTTP Seam', () => {
     const allReturnedSymbols = enData.narratives.flatMap((n: { tokens: { symbol: string }[] }) =>
       n.tokens.map(t => t.symbol),
     )
-    expect(allReturnedSymbols).toHaveLength(31)
+    expect(allReturnedSymbols).toHaveLength(32)
     expect(allReturnedSymbols).toContain('GRAM')
 
     const aiAgents = enData.narratives.find((n: { id: string }) => n.id === 'ai-agents')
@@ -189,7 +189,7 @@ describe('Backend HTTP Seam', () => {
     expect(aiAgents.description.length).toBeGreaterThan(15)
     expect(aiAgents.sentimentDirection).toBe('BULL')
     expect(aiAgents.sentimentScore).toBeGreaterThanOrEqual(65)
-    expect(aiAgents.news.some((item: { title: string }) => item.title.includes('Bittensor TAO'))).toBe(true)
+    expect(aiAgents.news.some((item: { title: string }) => item.title.includes('NEAR and AI agent'))).toBe(true)
     expect(aiAgents.news[0].sentiment).toBe('BULL')
     expect(aiAgents.newsSentiment.direction).toBe('BULL')
     expect(aiAgents.newsSentiment.bullishCount).toBeGreaterThanOrEqual(1)

@@ -2,7 +2,7 @@ import { AlertCircle, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 import { formatRelativeTime } from '../lib/format.ts'
 import { cn } from '../lib/utils.ts'
-import { MAX_PINNED_NARRATIVES, MIN_PINNED_NARRATIVES } from '../shared/catalog.ts'
+import { ALL_CATALOG_SYMBOLS, MAX_PINNED_NARRATIVES, MIN_PINNED_NARRATIVES } from '../shared/catalog.ts'
 import type { NarrativeId, RadarResponse, TraderPreferences } from '../shared/types.ts'
 import { NarrativeCard } from './NarrativeCard.tsx'
 import { Badge } from './ui/badge.tsx'
@@ -110,7 +110,7 @@ export function MarketTab({
 
       {radar && (
         <div className="flex items-center justify-between text-[11px] text-neutral-500">
-          <span>31 live OKX V5 SWAP pairs</span>
+          <span>{ALL_CATALOG_SYMBOLS.length} live OKX V5 Demo SWAP pairs</span>
           <span className="tabular-nums">Updated {formatRelativeTime(radar.updatedAt)}</span>
         </div>
       )}
